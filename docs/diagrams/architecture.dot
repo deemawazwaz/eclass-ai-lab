@@ -1,0 +1,12 @@
+digraph G {
+graph [rankdir=LR,bgcolor="white",pad="0.3",nodesep=.35,ranksep=.65,dpi=190];
+node [shape=box,style="rounded,filled",fillcolor="#e9f5f2",color="#487c77",fontname="DejaVu Sans",fontsize=13,margin=".15,.10"];
+edge [fontname="DejaVu Sans",fontsize=10,color="#456470"];
+Browser [label="Browser UI\nHTML/CSS/JS"]; API [label="FastAPI routes\nAuthentication & RBAC"];
+Service [label="Application logic\nRetrieve, quiz, score"];
+Repo [label="CourseRepository\nSQLAlchemy ORM"];
+DB [label="Relational database\nSQLite / PostgreSQL",shape=cylinder,fillcolor="#f1f4f6"];
+Adapter [label="GeminiAdapter\nExternal-model protocol"];
+Model [label="Gemini API\n(optional)",fillcolor="#fff3da"];
+Browser -> API [label="REST / JSON",dir=both]; API -> Service; API -> Repo; Service -> Adapter; Repo -> DB [dir=both]; Adapter -> Model [dir=both];
+}

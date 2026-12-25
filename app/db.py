@@ -1,0 +1,48 @@
+import os
+
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.orm import sessionmaker
+
+from app.models import Base
+
+
+def database_url():
+    url = os.getenv("DATABASE_URL", "sqlite:///./eclass.db")
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql+psycopg://", 1)
+    elif url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return url
+
+
+def make_engine(url):
+    args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+    engine = create_engine(url, connect_args=args, pool_pre_ping=True)
+    if url.startswith("sqlite"):
+        @event.listens_for(engine, "connect")
+        def enable_foreign_keys(connection, _record):
+            connection.execute("PRAGMA foreign_keys=ON")
+    return engine
+
+
+engine = make_engine(database_url())
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def migrate(target=engine):
+    # Versioned initial migration; subsequent versions must be added explicitly.
+    with target.begin() as conn:
+        conn.execute(text("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)"))
+        applied = conn.execute(text("SELECT version FROM schema_migrations WHERE version=1")).first()
+        if not applied:
+            Base.metadata.create_all(conn)
+            conn.execute(text("INSERT INTO schema_migrations(version) VALUES (1)"))
+
+
+def get_db():
+    with SessionLocal() as db:
+        yield db
+
+
+if __name__ == "__main__":
+    migrate()
