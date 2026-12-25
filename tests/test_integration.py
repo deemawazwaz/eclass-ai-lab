@@ -165,3 +165,33 @@ def test_valid_pdf_upload_and_summary(system):
     assert client.get("/health").json() == {"status": "ok"}
     spec = client.get("/openapi.json").json()
     assert "HTTPBearer" in spec["components"]["securitySchemes"]
+
+
+def test_frontend_assets_and_api_documentation(system):
+    client, _, _ = system
+
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "text/html" in home.headers["content-type"]
+    assert 'id="app"' in home.text
+
+    for asset, media_type in (
+        ("/static/app.js", "javascript"),
+        ("/static/style.css", "text/css"),
+    ):
+        assert asset in home.text
+        response = client.get(asset)
+        assert response.status_code == 200
+        assert media_type in response.headers["content-type"]
+        assert response.content
+
+    docs = client.get("/docs")
+    assert docs.status_code == 200
+    assert "/openapi.json" in docs.text
+
+    schema = client.get("/openapi.json")
+    assert schema.status_code == 200
+    paths = schema.json()["paths"]
+    assert paths["/api/auth/login"]["post"]["responses"]["200"]
+    assert paths["/api/courses"]["get"]["security"] == [{"HTTPBearer": []}]
+    assert not paths["/health"]["get"].get("security")

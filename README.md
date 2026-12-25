@@ -51,7 +51,7 @@ node --check app/static/app.js
 python -m pytest -q
 ```
 
-The current verified result is 14 passing tests (7 unit, 7 API integration) using actual isolated SQLite databases and an offline provider substitute. This does not mean PostgreSQL, live Gemini or cloud deployment have been tested. Synthetic text PDF upload was tested; also verify a real authorized course PDF locally.
+The current verified result is 15 passing tests (7 unit, 8 API integration) using actual isolated SQLite databases and an offline provider substitute. This does not mean PostgreSQL, live Gemini or cloud deployment have been tested. The test suite also verifies frontend asset delivery and the published OpenAPI authentication metadata. Synthetic text PDF upload was tested; also verify a real authorized course PDF locally.
 
 ## Architecture
 
