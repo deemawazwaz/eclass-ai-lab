@@ -73,6 +73,30 @@ async function loadDashboard(){
 }
 function courseTitle(course) {return language()==="ar" && course.title_ar ? course.title_ar : course.title;}
 function localized(item, field){return language()==="ar" && item[field+"_ar"] ? item[field+"_ar"] : item[field];}
+function courseInstructor(course){
+  const profile=course.instructor;
+  return profile && localized(profile,"name") ? profile : null;
+}
+function instructorProfile(course){
+  const profile=courseInstructor(course),panel=$("section","card course-instructor-panel");
+  const title=$("div","instructor-panel-heading"),mark=$("span","instructor-avatar");mark.append(icon("admin"));
+  const name=$("div","instructor-identity");name.append($("span","eyebrow","Course instructor"));
+  name.append($("h2","instructor-name",profile?localized(profile,"name"):"Instructor not available",!!profile));
+  title.append(mark,name);panel.append(title);
+  if(profile){
+    const information=$("dl","instructor-details");
+    for(const [label,field] of [["Office hours","office_hours"],["Office location","office_location"]]){
+      const value=localized(profile,field);
+      if(!value&&field==="office_location")continue;
+      const row=$("div","instructor-detail");
+      row.append($("dt","",label),$("dd","",value||"Office hours not provided.",!!value));
+      information.append(row);
+    }
+    panel.append(information);
+    if(profile.is_demo)panel.append($("p","instructor-disclaimer","Demo profile · sample information, not official PPU office hours."));
+  }
+  return panel;
+}
 function openCourse(course){state.course=course;state.quiz=null;state.tab=state.user.role==="student"?"Ask assistant":"Materials";state.page="course";renderWorkspace();}
 function icon(name,className="nav-symbol"){
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
@@ -109,6 +133,7 @@ function renderWorkspace(){
   if(!state.course){main.append($("div","card empty","Contact your administrator to access a course."));return;}
   const hero=$("div","hero");hero.append($("div","eyebrow",state.course.code),$("h1","",courseTitle(state.course),true),$("p","muted","Your course-specific academic workspace"));
   main.append(hero);
+  if(state.user.role==="student")main.append(instructorProfile(state.course));
   const tabs=$("nav","tabs");
   const names=state.user.role==="student"?["Ask assistant","Practice quiz","Materials"]:["Materials","Guidance","Exam reports"];
   if(!names.includes(state.tab))state.tab=names[0];
@@ -123,7 +148,7 @@ function renderWorkspace(){
 function pageHeading(title,description){
   const wrap=$("div","page-heading");wrap.append($("h1","",title),$("p","muted",description));return wrap;
 }
-const courseArt={DB201:["database","0"],DS204:["structures","1"],NET203:["network","2"],SE101:["engineering","3"],WEB202:["web","4"]};
+const courseArt={DB201:["database","0"],DS204:["structures","1"],NET203:["network","2"],SE101:["engineering","3"],WEB202:["web","4"],ARCH301:["structures","3"],QA302:["book","2"]};
 function courseCards(parent){
   if(!state.courses.length){parent.append($("div","card empty","No courses assigned."));return;}
   const grid=$("div","course-grid");
@@ -133,7 +158,14 @@ function courseCards(parent){
     header.append(code,mark);
     const body=$("div","course-tile-body"),h=$("h2","",courseTitle(course),true),open=btn("","course-open",()=>openCourse(course));
     open.append($("span","","Open course"),icon("arrow","course-arrow"));
-    body.append(h,open);tile.append(header,body);
+    body.append(h);
+    if(state.user.role==="student"){
+      const profile=courseInstructor(course),line=$("div","course-instructor-meta");
+      line.append(icon("admin"),$("span","course-instructor-name",profile?localized(profile,"name"):"Instructor not available",!!profile));
+      if(profile?.is_demo)line.append($("span","course-instructor-demo","Demo"));
+      body.append(line);
+    }
+    body.append(open);tile.append(header,body);
     tile.addEventListener("click",event=>{if(!open.contains(event.target))openCourse(course);});
     grid.append(tile);
   });parent.append(grid);

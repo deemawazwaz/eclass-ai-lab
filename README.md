@@ -57,7 +57,7 @@ Automated tests use isolated SQLite databases and an offline provider substitute
 
 - The language selector switches the interface between English and Arabic, including right-to-left layout. Selected course material and user-generated content are displayed as provided.
 - Light, dark, and system themes and language preferences are stored on the current browser. No account data is changed.
-- Demo courses, announcements and academic calendar events are sample data, not official PPU communications or actual deadlines. Announcements and calendar events are read-only in this prototype and scoped to courses the signed-in user may access.
+- Demo courses, instructor names and office-hour schedules, announcements and academic calendar events are sample data, not official PPU communications or actual deadlines. Student and instructor accounts intentionally have different course lists: the sample student is enrolled in five courses across several instructors; the demo instructor teaches four courses, two of which are not in the sample student’s enrollments. Course details expose only the assigned instructor's display profile and office-hour information, subject to course access. Announcements and calendar events are read-only in this prototype and scoped to courses the signed-in user may access.
 - The hosted preview is at https://eclass-ai-lab-production.up.railway.app/.
 
 ## Architecture

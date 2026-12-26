@@ -1,6 +1,9 @@
 "use strict";
 // Interface strings only. Course data and user-authored content remain unchanged.
 const arabic = {
+  "Course instructor":"مدرّس المساق","Office hours":"الساعات المكتبية","Office location":"موقع المكتب",
+  "Instructor not available":"معلومات المدرّس غير متاحة","Office hours not provided.":"الساعات المكتبية غير محددة.",
+  "Demo":"تجريبي","Demo profile · sample information, not official PPU office hours.":"ملف تجريبي · معلومات توضيحية وليست ساعات مكتبية رسمية لجامعة بوليتكنك فلسطين.",
   "Holiday":"عطلة",
   "Overview":"الرئيسية","Workspace":"مساحة العمل","Your courses, announcements and schedule, all in one place.":"مساقاتك وإعلاناتك وجدولك الدراسي في مكان واحد.",
   "Upcoming events":"المواعيد القادمة","Recent announcements":"آخر الإعلانات","View all":"عرض الكل","View calendar":"عرض التقويم","No upcoming events.":"لا توجد مواعيد قادمة.",

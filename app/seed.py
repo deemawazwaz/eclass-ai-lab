@@ -1,11 +1,15 @@
 import os
+import secrets
 from datetime import date, timedelta
 
 from sqlalchemy import select
 
 from app.db import SessionLocal, migrate
-from app.demo_catalog import EXTRA_DEMO_EVENTS, EXTRA_DEMO_NOTICES, SAMPLE_COURSES, SE_CAMPUS
-from app.models import Announcement, CalendarEvent, Course, Enrollment, Material, User, now
+from app.demo_catalog import (
+    DEMO_COURSE_INSTRUCTORS, DEMO_INSTRUCTOR_PROFILES, EXTRA_DEMO_EVENTS, EXTRA_DEMO_NOTICES,
+    INSTRUCTOR_ONLY_COURSES, SAMPLE_COURSES, SE_CAMPUS,
+)
+from app.models import Announcement, CalendarEvent, Course, Enrollment, InstructorProfile, Material, Message, Quiz, User, now
 from app.security import hash_password
 
 DEMO_TEXT = """Software engineering is the systematic application of engineering principles to software development. Requirements describe the behavior and constraints of a system. Functional requirements describe what a system does. Non-functional requirements describe quality attributes and operational constraints. A use case documents interactions between an actor and a system. An entity relationship diagram represents data entities and their relationships. Unit testing checks individual units in isolation. Integration testing verifies interactions among components. The Repository pattern encapsulates persistence operations behind an abstraction. The Adapter pattern converts one interface into another expected by a client. Role-based access control authorizes operations according to a user's assigned role. Continuous integration automatically builds and tests code changes. A pull request allows teammates to review proposed changes before merging."""
@@ -23,12 +27,61 @@ def _demo_user(db, email, name, role, password):
     return user if user.role == role else None
 
 
-def _demo_course(db, student, teacher, sample):
+def _profile(db, teacher, profile_key):
+    if db.get(InstructorProfile, teacher.id) is None:
+        db.add(InstructorProfile(user_id=teacher.id, is_demo=True, **DEMO_INSTRUCTOR_PROFILES[profile_key]))
+
+
+def _synthetic_teacher(db, profile_key):
+    email = f"demo-{profile_key}-instructor@example.test"
+    user = db.scalar(select(User).where(User.email == email))
+    if user is not None:
+        profile = db.get(InstructorProfile, user.id)
+        # Never adopt an existing unrecognized account or change its password.
+        return user if user.role == "instructor" and profile is not None and profile.is_demo else None
+    user = User(
+        name=DEMO_INSTRUCTOR_PROFILES[profile_key]["display_name"] + " (Demo)", email=email, role="instructor",
+        password_hash=hash_password(secrets.token_urlsafe(48)),
+    )
+    db.add(user)
+    db.flush()
+    _profile(db, user, profile_key)
+    return user
+
+
+def _known_sample(db, course, sample):
+    """Recognize only original demo content before moving a legacy course."""
+    notice = db.scalar(select(Announcement.id).where(
+        Announcement.course_id == course.id, Announcement.title == sample["notice_title"],
+        Announcement.body == sample["notice_body"],
+    ))
+    return bool(notice or (sample["code"] != "SE101" and db.scalar(select(Material.id).where(
+        Material.course_id == course.id, Material.title == sample["lecture_title"], Material.content == sample["lecture"],
+    ))))
+
+
+def _has_non_demo_student_records(db, course, student):
+    # Do not automatically transfer access to any other student's records.
+    return any(db.execute(select(model.student_id).where(
+        model.course_id == course.id, model.student_id != student.id
+    ).limit(1)).first() is not None for model in (Enrollment, Message, Quiz))
+
+
+def _demo_course(db, student, teacher, primary_teacher, sample, enroll_student):
     course = db.scalar(select(Course).where(Course.code == sample["code"]))
     if course is not None:
-        # A course code may already be in use. Never modify someone else's course.
-        if course.instructor_id != teacher.id or course.title != sample["title"]:
-            return
+        if course.title != sample["title"]:
+            return None
+        if course.instructor_id != teacher.id:
+            # Version 2 originally assigned every sample course to one instructor.
+            # Transfer an exact known sample only, retaining all linked data and enrollments.
+            if (course.instructor_id != primary_teacher.id or not _known_sample(db, course, sample)
+                    or _has_non_demo_student_records(db, course, student)):
+                return None
+            course.instructor_id = teacher.id
+        elif sample["code"] != "SE101" and not _known_sample(db, course, sample):
+            # A matching code and title alone are not proof of demo provenance.
+            return None
     else:
         course = Course(
             code=sample["code"], title=sample["title"], instructor_id=teacher.id,
@@ -36,7 +89,8 @@ def _demo_course(db, student, teacher, sample):
         )
         db.add(course)
         db.flush()
-        db.add(Enrollment(student_id=student.id, course_id=course.id))
+        if enroll_student:
+            db.add(Enrollment(student_id=student.id, course_id=course.id))
         if sample["code"] == "SE101":
             materials = (("Sample SE fundamentals", "lecture", DEMO_TEXT),
                          ("Sample assignment instructions", "assignment", ASSIGNMENT_TEXT))
@@ -64,16 +118,12 @@ def _demo_course(db, student, teacher, sample):
             description=sample["event_description"], description_ar=sample["event_description_ar"],
             date=now().date() + timedelta(days=sample["event_offset"]), kind=sample["event_kind"],
         ))
+    return course
 
 
 
-def _extra_demo_content(db, teacher):
-    # Only add data to the original demo instructor's exact known sample courses.
-    sample_titles = {c["code"]: c["title"] for c in (SE_CAMPUS, *SAMPLE_COURSES)}
-    courses = {
-        c.code: c for c in db.scalars(select(Course).where(Course.instructor_id == teacher.id))
-        if sample_titles.get(c.code) == c.title
-    }
+def _extra_demo_content(db, courses):
+    # Courses were individually validated/seeded against their expected demo owners.
     for code, title, title_ar, body, body_ar in EXTRA_DEMO_NOTICES:
         course = courses.get(code)
         if course and not db.scalar(select(Announcement).where(
@@ -108,9 +158,16 @@ def seed_demo():
         teacher = _demo_user(db, "instructor@example.test", "Demo Instructor", "instructor", password)
         if student is None or teacher is None:
             return
-        for sample in (SE_CAMPUS, *SAMPLE_COURSES):
-            _demo_course(db, student, teacher, sample)
-        _extra_demo_content(db, teacher)
+        _profile(db, teacher, "primary")
+        teachers = {"primary": teacher, "web": _synthetic_teacher(db, "web"), "net": _synthetic_teacher(db, "net")}
+        courses = {}
+        for sample in (SE_CAMPUS, *SAMPLE_COURSES, *INSTRUCTOR_ONLY_COURSES):
+            owner = teachers[DEMO_COURSE_INSTRUCTORS[sample["code"]]]
+            if owner is not None:
+                course = _demo_course(db, student, owner, teacher, sample, sample not in INSTRUCTOR_ONLY_COURSES)
+                if course is not None:
+                    courses[course.code] = course
+        _extra_demo_content(db, courses)
         db.commit()
 
 

@@ -3,7 +3,7 @@ import os
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
-from app.models import Announcement, Base, CalendarEvent
+from app.models import Announcement, Base, CalendarEvent, InstructorProfile
 
 
 def database_url():
@@ -42,6 +42,10 @@ def migrate(target=engine):
             Announcement.__table__.create(conn, checkfirst=True)
             CalendarEvent.__table__.create(conn, checkfirst=True)
             conn.execute(text("INSERT INTO schema_migrations(version) VALUES (2)"))
+        profiles_applied = conn.execute(text("SELECT version FROM schema_migrations WHERE version=3")).first()
+        if not profiles_applied:
+            InstructorProfile.__table__.create(conn, checkfirst=True)
+            conn.execute(text("INSERT INTO schema_migrations(version) VALUES (3)"))
 
 
 def get_db():

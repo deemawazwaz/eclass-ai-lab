@@ -431,3 +431,38 @@ textarea {min-height:115px;resize:vertical;}
 .dashboard-event:hover {background:var(--campus-surface);border-radius:6px;}
 .dashboard-event.is-holiday .date-stamp {background:var(--purple-soft);color:var(--purple);}
 .calendar-event.holiday,.event-badge.holiday {background:var(--purple-soft);color:var(--purple);}
+
+/* Course directory instructor metadata and student-facing office-hour details. */
+.course-instructor-meta {
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;
+  color:var(--muted);font-size:12px;line-height:1.45;margin-bottom:1px;
+}
+.course-instructor-meta .nav-symbol {width:15px;height:15px;color:var(--purple);}
+.course-instructor-name {min-width:0;flex:1;overflow-wrap:anywhere;}
+.course-instructor-demo {
+  font-size:10px;line-height:1.2;padding:3px 5px;border-radius:4px;
+  color:var(--purple);background:var(--purple-soft);white-space:nowrap;
+}
+.course-instructor-panel {padding:16px 18px;display:flex;flex-direction:column;gap:12px;}
+.instructor-panel-heading {display:flex;align-items:center;gap:12px;min-width:0;}
+.instructor-avatar {
+  flex:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;
+  background:var(--purple-soft);color:var(--purple);
+}
+.instructor-avatar .nav-symbol {width:25px;height:25px;}
+.instructor-identity {min-width:0;}
+.instructor-identity .eyebrow {display:block;margin:0 0 3px;font-size:11px;}
+.instructor-name {font-size:19px;margin:0;overflow-wrap:anywhere;}
+.instructor-details {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0;}
+.instructor-detail {
+  background:var(--secondary);padding:10px 12px;border-radius:7px;
+  border:1px solid var(--line);min-width:0;
+}
+.instructor-detail dt {color:var(--muted);font-weight:600;font-size:11px;margin-bottom:3px;}
+.instructor-detail dd {margin:0;color:var(--ink);font-size:14px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line;}
+.instructor-disclaimer {margin:0;color:var(--muted);font-size:11px;line-height:1.45;}
+@media(max-width:560px) {
+  .instructor-details {grid-template-columns:minmax(0,1fr);}
+  .course-instructor-panel {padding:14px;}
+  .instructor-name {font-size:17px;}
+}

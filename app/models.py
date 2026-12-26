@@ -21,6 +21,18 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16))
 
 
+class InstructorProfile(Base):
+    __tablename__ = "instructor_profiles"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    display_name: Mapped[str] = mapped_column(String(120))
+    display_name_ar: Mapped[str] = mapped_column(String(120), default="")
+    office_hours: Mapped[str] = mapped_column(String(200), default="")
+    office_hours_ar: Mapped[str] = mapped_column(String(200), default="")
+    office_location: Mapped[str] = mapped_column(String(160), default="")
+    office_location_ar: Mapped[str] = mapped_column(String(160), default="")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class LoginSession(Base):
     __tablename__ = "login_sessions"
     digest: Mapped[str] = mapped_column(String(64), primary_key=True)

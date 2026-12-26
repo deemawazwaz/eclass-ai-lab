@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.assistant import answer_question, make_quiz, score_questions
 from app.db import get_db, migrate
 from app.demo_catalog import arabic_course_title
-from app.models import Announcement, CalendarEvent, Course, Enrollment, LoginSession, Material, Message, Quiz, QuizQuestion, User
+from app.models import Announcement, CalendarEvent, Course, Enrollment, InstructorProfile, LoginSession, Material, Message, Quiz, QuizQuestion, User
 from app.repository import CourseRepository
 from app.security import create_session, current_user, hash_password, require_role, token_digest, verify_password
 from app.seed import seed_demo
@@ -97,9 +97,25 @@ def user_data(user):
     return {"id": user.id, "name": user.name, "email": user.email, "role": user.role}
 
 
-def course_data(course):
+def instructor_data(db, instructor_id):
+    instructor = db.get(User, instructor_id)
+    profile = db.get(InstructorProfile, instructor_id)
+    return {
+        "id": instructor_id,
+        "name": (profile.display_name if profile else instructor.name) if instructor else None,
+        "name_ar": (profile.display_name_ar or None) if profile else None,
+        "office_hours": (profile.office_hours or None) if profile else None,
+        "office_hours_ar": (profile.office_hours_ar or None) if profile else None,
+        "office_location": (profile.office_location or None) if profile else None,
+        "office_location_ar": (profile.office_location_ar or None) if profile else None,
+        "is_demo": bool(profile and profile.is_demo),
+    }
+
+
+def course_data(course, db):
     return {"id": course.id, "code": course.code, "title": course.title,
-            "title_ar": arabic_course_title(course), "instructor_id": course.instructor_id, "guidance": course.guidance}
+            "title_ar": arabic_course_title(course), "instructor_id": course.instructor_id, "guidance": course.guidance,
+            "instructor": instructor_data(db, course.instructor_id)}
 
 
 def material_data(material, include_content=True):
@@ -158,7 +174,12 @@ def logout(request: Request, user: User = Depends(current_user), db: Session = D
 
 @app.get("/api/courses")
 def courses(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return [course_data(c) for c in CourseRepository(db).accessible(user)]
+    return [course_data(c, db) for c in CourseRepository(db).accessible(user)]
+
+
+@app.get("/api/courses/{course_id}")
+def course_details(course_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return course_data(check_course(db, user, course_id), db)
 
 
 def campus_course_data(course):
@@ -250,7 +271,7 @@ def create_course(data: NewCourse, user: User = Depends(current_user), db: Sessi
     course = Course(**data.model_dump())
     db.add(course)
     safe_commit(db)
-    return course_data(course)
+    return course_data(course, db)
 
 
 @app.post("/api/admin/courses/{course_id}/enrollments", status_code=201)
@@ -270,7 +291,7 @@ def edit_guidance(course_id: int, data: Guidance, user: User = Depends(current_u
     course = check_course(db, user, course_id, manage=True)
     course.guidance = data.guidance
     CourseRepository(db).save(course)
-    return course_data(course)
+    return course_data(course, db)
 
 
 @app.get("/api/courses/{course_id}/materials")

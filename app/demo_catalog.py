@@ -160,7 +160,97 @@ SE_CAMPUS = {
     "event_kind": "lecture",
 }
 
-_ARABIC_TITLES = {(x["code"], x["title"]): x["title_ar"] for x in (SE_CAMPUS, *SAMPLE_COURSES)}
+INSTRUCTOR_ONLY_COURSES = (
+    {
+        "code": "ARCH301",
+        "title": "Software Architecture",
+        "title_ar": "معمارية البرمجيات",
+        "lecture_title": "Sample software architecture fundamentals",
+        "lecture": (
+            "Software architecture describes the major components of a system and their relationships. "
+            "Layered architecture separates responsibilities into layers. A component exposes a defined interface. "
+            "Coupling describes how strongly components depend on one another. Cohesion describes how closely a component's responsibilities relate. "
+            "Architecture decisions balance quality attributes such as performance, reliability and modifiability. "
+            "تصف معمارية البرمجيات مكونات النظام الرئيسية والعلاقات بينها. "
+            "تفصل المعمارية الطبقية المسؤوليات، وتحدد الواجهات طريقة تفاعل المكونات. "
+            "توازن القرارات المعمارية بين خصائص الجودة مثل الأداء والموثوقية وقابلية التعديل."
+        ),
+        "assignment_title": "Sample architecture evaluation exercise",
+        "assignment": (
+            "Practice exercise: compare a layered and modular architecture for a small application, using quality attributes. "
+            "تمرين تدريبي: قارن بين معمارية طبقية ومعمارية معيارية لتطبيق صغير باستخدام خصائص الجودة."
+        ),
+        "notice_title": "Architecture review preparation",
+        "notice_title_ar": "التحضير لمراجعة المعمارية",
+        "notice_body": "Sample announcement: review architectural components, interfaces and quality attributes.",
+        "notice_body_ar": "إعلان تجريبي: راجع المكونات المعمارية والواجهات وخصائص الجودة.",
+        "event_title": "Architecture design review",
+        "event_title_ar": "مراجعة تصميم المعمارية",
+        "event_description": "Sample workshop on architecture patterns and quality trade-offs.",
+        "event_description_ar": "ورشة تجريبية حول الأنماط المعمارية وموازنة خصائص الجودة.",
+        "event_offset": 2,
+        "event_kind": "lecture",
+    },
+    {
+        "code": "QA302",
+        "title": "Software Quality Assurance",
+        "title_ar": "ضمان جودة البرمجيات",
+        "lecture_title": "Sample software quality fundamentals",
+        "lecture": (
+            "Quality assurance uses planned activities to improve confidence in software quality. "
+            "Verification checks whether a product conforms to specified requirements. "
+            "Validation evaluates whether the product satisfies intended users' needs. "
+            "A test case specifies inputs, execution conditions and expected results. "
+            "Regression testing checks that a change has not broken existing behavior. "
+            "ضمان الجودة هو مجموعة أنشطة مخططة لزيادة الثقة بجودة البرمجيات. "
+            "يتحقق التثبت من مطابقة المنتج للمتطلبات، ويقيّم التحقق ملاءمته لاحتياجات المستخدمين. "
+            "تحدد حالة الاختبار المدخلات والظروف والنتائج المتوقعة."
+        ),
+        "assignment_title": "Sample test planning exercise",
+        "assignment": (
+            "Practice exercise: identify quality risks in a student portal and draft a test plan covering those risks. "
+            "تمرين تدريبي: حدد مخاطر الجودة في بوابة طلابية واقترح خطة اختبار تغطي تلك المخاطر."
+        ),
+        "notice_title": "Test planning practice",
+        "notice_title_ar": "التدريب على تخطيط الاختبارات",
+        "notice_body": "Sample announcement: review verification, validation and regression testing.",
+        "notice_body_ar": "إعلان تجريبي: راجع التثبت والتحقق واختبار الانحدار.",
+        "event_title": "Quality assurance review",
+        "event_title_ar": "مراجعة ضمان الجودة",
+        "event_description": "Sample review session on test plans and software quality.",
+        "event_description_ar": "جلسة مراجعة تجريبية حول خطط الاختبار وجودة البرمجيات.",
+        "event_offset": 4,
+        "event_kind": "quiz",
+    },
+)
+
+# These are explicitly fictional display profiles, not university contacts or office hours.
+DEMO_INSTRUCTOR_PROFILES = {
+    "primary": {
+        "display_name": "Dr. Samir", "display_name_ar": "د. سمير",
+        "office_hours": "Sun & Tue, 10:00–11:00", "office_hours_ar": "الأحد والثلاثاء، 10:00–11:00",
+        "office_location": "Demo office A", "office_location_ar": "المكتب التجريبي أ",
+    },
+    "web": {
+        "display_name": "Dr. Layan", "display_name_ar": "د. ليان",
+        "office_hours": "Mon & Wed, 12:00–13:00", "office_hours_ar": "الاثنين والأربعاء، 12:00–13:00",
+        "office_location": "Demo office B", "office_location_ar": "المكتب التجريبي ب",
+    },
+    "net": {
+        "display_name": "Dr. Nabil", "display_name_ar": "د. نبيل",
+        "office_hours": "Sun & Thu, 11:00–12:00", "office_hours_ar": "الأحد والخميس، 11:00–12:00",
+        "office_location": "Demo office C", "office_location_ar": "المكتب التجريبي ج",
+    },
+}
+
+DEMO_COURSE_INSTRUCTORS = {
+    "SE101": "primary", "DB201": "primary", "WEB202": "web", "DS204": "web", "NET203": "net",
+    "ARCH301": "primary", "QA302": "primary",
+}
+
+_ARABIC_TITLES = {
+    (x["code"], x["title"]): x["title_ar"] for x in (SE_CAMPUS, *SAMPLE_COURSES, *INSTRUCTOR_ONLY_COURSES)
+}
 
 
 def arabic_course_title(course):
