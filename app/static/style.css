@@ -127,10 +127,11 @@ button:disabled { opacity:.58;cursor:not-allowed;box-shadow:none }
 .fieldrow { display:grid;grid-template-columns:1fr 1fr;gap:13px }
 .option { display:flex;gap:10px;align-items:center;border:1px solid #dce9e2;background:#fbfdfc;padding:12px 14px;border-radius:12px;margin:8px 0;cursor:pointer;font-weight:520;min-width:0;overflow-wrap:anywhere }
 .option:hover { border-color:#91c9b6;background:#f4faf7 }
-.option:has(input:checked) { background:#e7f5ee;border-color:#37a58a }
+.option:not(.correct,.wrong):has(input:checked) { background:#e7f5ee;border-color:#37a58a }
 .option input { width:auto;flex:none;display:inline;margin:0;accent-color:#087d70;box-shadow:none }
 .option.correct { background:#e7f8ed;border-color:#77c795 }
 .option.wrong { background:#fff0f1;border-color:#e5aaaf }
+.option:has(input:disabled) { cursor:default }
 .quizq { border-bottom:1px solid var(--line);padding:15px 0 }
 .quizq:last-child { border-bottom:none }
 .empty { text-align:center;padding:36px 16px;color:var(--muted);background:#f5f9f7;border:1px dashed #ccded5;border-radius:13px }
