@@ -31,6 +31,16 @@ def test_retrieval_is_relevant_and_does_not_use_assignment_in_explanation():
     assert retrieve(resources, "astronomy") == []
 
 
+@pytest.mark.parametrize(("query", "content"), [
+    pytest.param("اشرح البَرْمَجَة", "مقدمة في البرمجة", id="vocalized-query"),
+    pytest.param("اشرح البرمجة", "مقدمة في البَرْمَجَة", id="vocalized-source"),
+])
+def test_retrieval_ignores_arabic_diacritics(query, content):
+    resources = [resource("Networks", "مقدمة في الشبكات"), resource("Programming", content)]
+    result = retrieve(resources, query)
+    assert [(p.title, p.text) for p in result] == [("Programming", content)]
+
+
 def test_assignment_solution_refusal():
     result = answer_question([resource("Assignment", "Implement a stack.", "assignment")],
                              "Solve my assignment", "assignment", adapter=Offline())

@@ -13,6 +13,11 @@ def words(text):
     return {w for w in re.findall(r"[^\W\d_]{2,}", text.lower(), re.UNICODE) if w not in STOP}
 
 
+def _search_words(text):
+    # Strip Arabic vowel marks before tokenizing so they don't split a word.
+    return words(re.sub(r"[\u064b-\u0652\u0670]", "", text))
+
+
 @dataclass
 class Passage:
     title: str
@@ -21,7 +26,7 @@ class Passage:
 
 
 def retrieve(materials, query, mode="explain", limit=5):
-    requested = words(query)
+    requested = _search_words(query)
     ranked = []
     for material in materials:
         if mode == "assignment" and material.kind != "assignment":
@@ -32,7 +37,7 @@ def retrieve(materials, query, mode="explain", limit=5):
             chunk = material.content[offset:offset + 1200].strip()
             if not chunk:
                 continue
-            overlap = len(requested & words(chunk + " " + material.title))
+            overlap = len(requested & _search_words(chunk + " " + material.title))
             if overlap or not requested or mode == "summary":
                 ranked.append((overlap, Passage(material.title, chunk, material.kind)))
     ranked.sort(key=lambda pair: pair[0], reverse=True)
