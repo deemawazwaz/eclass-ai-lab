@@ -93,6 +93,17 @@ def test_chat_and_privacy(system):
     refusal = client.post(path, headers=student, json={"mode": "assignment", "question": "Solve my assignment"})
     assert refusal.json()["engine"] == "policy"
 
+def test_reject_whitespace_only_question(system):
+    client, auth, cid = system
+    student = auth("student")
+    path = f"/api/courses/{cid}/messages"
+
+    response = client.post(path, headers=student, json={
+        "mode": "explain", "question": "   "
+    })
+
+    assert response.status_code == 422
+    assert client.get(path, headers=student).json() == []
 
 def test_quiz_and_report(system):
     client, auth, cid = system
