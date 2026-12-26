@@ -141,7 +141,7 @@ node --check app/static/app.js
 python -m pytest -q
 ~~~
 
-The latest verified application revision (`330b6c1`) has **25 passing automated tests** (one warning). Tests use isolated SQLite databases and an offline provider substitute, including Arabic diacritic retrieval and whitespace-only question validation. Separate hosted checks verified PostgreSQL, Gemini, both demo roles, Arabic/RTL, theme preferences, calendar navigation and quiz reporting.
+The verified application release (`330b6c1`) passed **25 automated tests** (one warning). The quiz-language correction adds nine regression cases, bringing the suite to **34 tests**; see the [latest GitHub Actions results](https://github.com/deemawazwaz/eclass-ai-lab/actions). Tests use isolated SQLite databases and an offline provider substitute, including Arabic diacritic retrieval and whitespace-only question validation. Separate hosted checks verified PostgreSQL, Gemini, both demo roles, Arabic/RTL, theme preferences, calendar navigation and quiz reporting.
 
 - [Final verified CI/CD run](https://github.com/deemawazwaz/eclass-ai-lab/actions/runs/51973022459) — lint, JavaScript, 25 tests, Docker image build and Railway deployment passed.
 - [Live health endpoint](https://eclass-ai-lab-production.up.railway.app/health)
