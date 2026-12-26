@@ -167,10 +167,14 @@ function renderOverview(parent){
   api("/api/calendar").then(items=>{
     const upcoming=items.filter(e=>e.date>=dateKey(new Date())).sort((a,b)=>a.date.localeCompare(b.date));events.value.textContent=String(upcoming.length);agenda.replaceChildren();
     if(!upcoming.length){agenda.append($("p","muted","No upcoming events."));return;}
-    for(const e of upcoming.slice(0,3)){
-      const row=$("div","dashboard-event"),stamp=$("div","date-stamp");
+    const preview=upcoming.slice(0,3),holiday=upcoming.find(e=>e.kind==="holiday");
+    if(holiday&&!preview.some(e=>e.id===holiday.id))preview.push(holiday);
+    for(const e of preview){
+      const row=btn("","dashboard-event"+(e.kind==="holiday"?" is-holiday":""),()=>{
+        const [year,month]=e.date.split("-").map(Number);state.month=new Date(year,month-1,1);navigate("calendar");
+      }),stamp=$("span","date-stamp");
       stamp.append($("strong","",displayDate(e.date,{day:"numeric"}),true),$("small","",displayDate(e.date,{month:"short"}),true));
-      const info=$("div","update-info");info.append($("span","update-code",e.course_code,true),$("strong","",localized(e,"title"),true));row.append(stamp,info);agenda.append(row);
+      const info=$("div","update-info");info.append($("span","update-code",e.kind==="holiday"?t("Holiday"):e.course_code,true),$("strong","",localized(e,"title"),true));row.append(stamp,info);agenda.append(row);
     }
   }).catch(error=>{showError(agenda,error);});
   api("/api/announcements").then(items=>{
@@ -214,7 +218,7 @@ async function renderAnnouncements(parent){
     filter.input.addEventListener("change",draw);draw();
   }catch(error){showError(card,error);}
 }
-const eventTypes={assignment:"Assignment",quiz:"Quiz",lecture:"Lecture",other:"Other"};
+const eventTypes={assignment:"Assignment",quiz:"Quiz",lecture:"Lecture",holiday:"Holiday",other:"Other"};
 const dateKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 async function renderCalendar(parent){
   parent.append(pageHeading("Course calendar","Upcoming activities, quizzes and coursework."));

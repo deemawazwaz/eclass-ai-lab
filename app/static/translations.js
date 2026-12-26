@@ -1,6 +1,7 @@
 "use strict";
 // Interface strings only. Course data and user-authored content remain unchanged.
 const arabic = {
+  "Holiday":"عطلة",
   "Overview":"الرئيسية","Workspace":"مساحة العمل","Your courses, announcements and schedule, all in one place.":"مساقاتك وإعلاناتك وجدولك الدراسي في مكان واحد.",
   "Upcoming events":"المواعيد القادمة","Recent announcements":"آخر الإعلانات","View all":"عرض الكل","View calendar":"عرض التقويم","No upcoming events.":"لا توجد مواعيد قادمة.",
 

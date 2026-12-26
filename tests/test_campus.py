@@ -95,7 +95,8 @@ def test_legacy_migration_and_seed_are_additive_and_idempotent(upgraded_demo, mo
         assert db.scalar(select(Material).where(Material.course_id == se_id)).content == "Custom material preserved."
         original_events = {e.id: e.date for e in db.scalars(select(CalendarEvent))}
         original_notices = {e.id for e in db.scalars(select(Announcement))}
-        assert len(original_events) == len(original_notices) == 6
+        assert len(original_events) == 8
+        assert len(original_notices) == 9
         assert len(list(db.scalars(select(Course)))) == 6
         # Simulate an instructor removing a sample material: startup must not recreate it.
         db_course = db.scalar(select(Course).where(Course.code == "DB201"))
@@ -132,7 +133,8 @@ def test_announcements_and_calendar_are_course_scoped_and_bilingual(upgraded_dem
         path = f"/api/{endpoint}"
         assert client.get(path).status_code == 401
         own_items = client.get(path, headers=student).json()
-        assert len(own_items) == 5
+        expected_count = 8 if endpoint == "announcements" else 7
+        assert len(own_items) == expected_count
         assert {item["course_id"] for item in own_items} == {
             c["id"] for c in client.get("/api/courses", headers=student).json()
         }
@@ -140,7 +142,7 @@ def test_announcements_and_calendar_are_course_scoped_and_bilingual(upgraded_dem
         assert client.get(path, headers=teacher).json() == own_items
         assert client.get(path, headers=outsider).json() == []
         assert [x["course_id"] for x in client.get(path, headers=private_teacher).json()] == [private_id]
-        assert len(client.get(path, headers=admin).json()) == 6
+        assert len(client.get(path, headers=admin).json()) == expected_count + 1
         assert client.get(f"/api/courses/{private_id}/{endpoint}", headers=student).status_code == 403
         assert client.get(f"/api/courses/{se_id}/{endpoint}", headers=private_teacher).status_code == 403
         assert client.get(f"/api/courses/{se_id}/{endpoint}", headers=outsider).status_code == 403
@@ -152,7 +154,10 @@ def test_announcements_and_calendar_are_course_scoped_and_bilingual(upgraded_dem
     events = client.get("/api/calendar", headers=student).json()
     assert [e["date"] for e in events] == sorted(e["date"] for e in events)
     assert all(date.fromisoformat(e["date"]) for e in events)
-    assert {"assignment", "quiz", "lecture"} <= {e["kind"] for e in events}
+    assert {"assignment", "quiz", "lecture", "holiday"} <= {e["kind"] for e in events}
+    holiday = next(e for e in events if e["kind"] == "holiday")
+    assert holiday["date"] == "2027-01-01"
+    assert "not a verified university closure" in holiday["description"]
     notices = client.get("/api/announcements", headers=student).json()
     assert all(datetime.fromisoformat(n["published_at"]).tzinfo is not None for n in notices)
 

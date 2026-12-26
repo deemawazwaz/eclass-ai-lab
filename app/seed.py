@@ -1,10 +1,10 @@
 import os
-from datetime import timedelta
+from datetime import date, timedelta
 
 from sqlalchemy import select
 
 from app.db import SessionLocal, migrate
-from app.demo_catalog import SAMPLE_COURSES, SE_CAMPUS
+from app.demo_catalog import EXTRA_DEMO_EVENTS, EXTRA_DEMO_NOTICES, SAMPLE_COURSES, SE_CAMPUS
 from app.models import Announcement, CalendarEvent, Course, Enrollment, Material, User, now
 from app.security import hash_password
 
@@ -66,6 +66,30 @@ def _demo_course(db, student, teacher, sample):
         ))
 
 
+
+def _extra_demo_content(db, teacher):
+    # Only add data to the original demo instructor's exact known sample courses.
+    sample_titles = {c["code"]: c["title"] for c in (SE_CAMPUS, *SAMPLE_COURSES)}
+    courses = {
+        c.code: c for c in db.scalars(select(Course).where(Course.instructor_id == teacher.id))
+        if sample_titles.get(c.code) == c.title
+    }
+    for code, title, title_ar, body, body_ar in EXTRA_DEMO_NOTICES:
+        course = courses.get(code)
+        if course and not db.scalar(select(Announcement).where(
+            Announcement.course_id == course.id, Announcement.title == title
+        )):
+            db.add(Announcement(course_id=course.id, title=title, title_ar=title_ar, body=body, body_ar=body_ar))
+    for code, title, title_ar, description, description_ar, day, kind in EXTRA_DEMO_EVENTS:
+        course = courses.get(code)
+        if course and not db.scalar(select(CalendarEvent).where(
+            CalendarEvent.course_id == course.id, CalendarEvent.title == title
+        )):
+            db.add(CalendarEvent(
+                course_id=course.id, title=title, title_ar=title_ar, description=description,
+                description_ar=description_ar, date=date(*day), kind=kind,
+            ))
+
 def seed_demo():
     # Explicit opt-in; use the configured production password for newly created demo accounts.
     demo = os.environ.get("DEMO_MODE") == "1"
@@ -86,6 +110,7 @@ def seed_demo():
             return
         for sample in (SE_CAMPUS, *SAMPLE_COURSES):
             _demo_course(db, student, teacher, sample)
+        _extra_demo_content(db, teacher)
         db.commit()
 
 

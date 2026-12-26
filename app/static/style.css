@@ -426,3 +426,8 @@ textarea {min-height:115px;resize:vertical;}
   *,*::before,*::after {transition-duration:0s!important;}
   .course-tile:hover,.course-tile:hover .course-illustration,.overview-metric:hover {transform:none;}
 }
+/* Calendar preview rows can open the month containing each event. */
+.dashboard-event {width:100%;text-align:start;background:transparent;color:var(--ink);}
+.dashboard-event:hover {background:var(--campus-surface);border-radius:6px;}
+.dashboard-event.is-holiday .date-stamp {background:var(--purple-soft);color:var(--purple);}
+.calendar-event.holiday,.event-badge.holiday {background:var(--purple-soft);color:var(--purple);}

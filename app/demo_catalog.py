@@ -166,3 +166,31 @@ _ARABIC_TITLES = {(x["code"], x["title"]): x["title_ar"] for x in (SE_CAMPUS, *S
 def arabic_course_title(course):
     """Offer a translation only for the known original sample titles."""
     return _ARABIC_TITLES.get((course.code, course.title))
+
+
+# Extra examples are explicitly illustrative, not university-authored notices.
+EXTRA_DEMO_NOTICES = (
+    ("SE101", "New year break", "عطلة رأس السنة",
+     "Sample notice: January 1 is marked as New Year's Day in the demonstration calendar. "
+     "Refer to your university's official announcements for actual closure details.",
+     "إعلان تجريبي: تم تحديد الأول من كانون الثاني كرأس السنة في التقويم التجريبي. "
+     "يرجى مراجعة إعلانات الجامعة الرسمية للتأكد من مواعيد التعطيل الفعلية."),
+    ("DB201", "SQL practice reminder", "تذكير بتدريب SQL",
+     "Sample reminder: practice SELECT statements and joins before the next database review.",
+     "تذكير تجريبي: تدرّب على عبارات SELECT وربط الجداول قبل مراجعة قواعد البيانات القادمة."),
+    ("WEB202", "Coursework checklist", "قائمة مراجعة الواجب",
+     "Sample reminder: check keyboard navigation, form labels and mobile layout before reviewing your web exercise.",
+     "تذكير تجريبي: تحقق من التنقل بلوحة المفاتيح وتسميات الحقول وتنسيق الهاتف قبل مراجعة تمرين الويب."),
+)
+
+# Fixed dates are intentional for this year-end demonstration; startup never shifts them.
+EXTRA_DEMO_EVENTS = (
+    ("SE101", "New Year's Day holiday", "عطلة رأس السنة",
+     "New Year's Day, 1 January 2027. Sample calendar entry; not a verified university closure.",
+     "رأس السنة في 1 كانون الثاني 2027. موعد في التقويم التجريبي، وليس تأكيداً لتعطيل الجامعة.",
+     (2027, 1, 1), "holiday"),
+    ("WEB202", "Web revision workshop", "ورشة مراجعة تطوير الويب",
+     "Sample revision workshop: responsive design and accessibility.",
+     "ورشة مراجعة تجريبية حول التصميم المتجاوب وإمكانية الوصول.",
+     (2027, 1, 4), "lecture"),
+)
