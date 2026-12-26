@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import timezone
 from pathlib import Path
 from typing import Literal
+from pydantic import BaseModel, Field, field_validator
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
@@ -84,6 +85,10 @@ class Ask(BaseModel):
     mode: Literal["explain", "summary", "assignment"]
     question: str = Field(min_length=2, max_length=2000)
 
+    @field_validator("question", mode="before")
+    @classmethod
+    def strip_question(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 class QuizRequest(BaseModel):
     topic: str = Field(min_length=2, max_length=160)
