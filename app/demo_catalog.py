@@ -224,10 +224,22 @@ INSTRUCTOR_ONLY_COURSES = (
     },
 )
 
+# First names chosen for the two shared demonstration accounts.
+DEMO_ACCOUNT_NAMES = {
+    ("student@example.test", "student"): ("Deema", "ديما", "Demo Student"),
+    ("instructor@example.test", "instructor"): ("Dr. Hassan", "د. حسن", "Demo Instructor"),
+}
+
+
+def demo_account_name_ar(user):
+    entry = DEMO_ACCOUNT_NAMES.get((user.email, user.role))
+    return entry[1] if entry and user.name == entry[0] else None
+
+
 # These are explicitly fictional display profiles, not university contacts or office hours.
 DEMO_INSTRUCTOR_PROFILES = {
     "primary": {
-        "display_name": "Dr. Samir", "display_name_ar": "د. سمير",
+        "display_name": "Dr. Hassan", "display_name_ar": "د. حسن",
         "office_hours": "Sun & Tue, 10:00–11:00", "office_hours_ar": "الأحد والثلاثاء، 10:00–11:00",
         "office_location": "Demo office A", "office_location_ar": "المكتب التجريبي أ",
     },

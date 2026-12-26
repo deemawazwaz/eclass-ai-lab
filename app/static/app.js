@@ -45,7 +45,7 @@ function logoutLocal(){state.token=null;state.user=null;state.course=null;state.
 function renderAccount(){
   account.replaceChildren();
   if(!state.user)return;
-  const name=$("div","account-name");name.dataset.initial=state.user.name.slice(0,1).toUpperCase();name.append($("strong","",state.user.name,true),$("small","",roleLabel[state.user.role]));
+  const name=$("div","account-name"),displayName=localized(state.user,"name");name.dataset.initial=displayName.slice(0,1).toUpperCase();name.append($("strong","",displayName,true),$("small","",roleLabel[state.user.role]));
   account.append(name,btn("Sign out","secondary",async()=>{try{await api("/api/auth/logout","POST");}finally{logoutLocal();renderLogin();}}));
 }
 function renderLogin(){
@@ -185,7 +185,7 @@ function sectionHeading(title,actionLabel,action){
 }
 function renderOverview(parent){
   const welcome=$("section","dashboard-welcome"),copy=$("div","welcome-copy"),greet=language()==="ar"?"أهلاً بك، ":"Welcome back, ";
-  copy.append($("span","welcome-kicker","Academic workspace"),$("h1","",greet+state.user.name,true),$("p","","Your courses, announcements and schedule, all in one place."));
+  copy.append($("span","welcome-kicker","Academic workspace"),$("h1","",greet+localized(state.user,"name"),true),$("p","","Your courses, announcements and schedule, all in one place."));
   const date=$("time","welcome-date",displayDate(dateKey(new Date()),{weekday:"long",month:"long",day:"numeric"}),true);
   copy.append(date);welcome.append(copy,icon("welcome","welcome-art"));parent.append(welcome);
   const summary=$("div","overview-metrics"),courses=metric("My courses","courses",state.courses.length,()=>navigate("courses")),notices=metric("Announcements","announcements","—",()=>navigate("announcements")),events=metric("Upcoming events","calendar","—",()=>navigate("calendar"));

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.assistant import answer_question, make_quiz, score_questions
 from app.db import get_db, migrate
-from app.demo_catalog import arabic_course_title
+from app.demo_catalog import arabic_course_title, demo_account_name_ar
 from app.models import Announcement, CalendarEvent, Course, Enrollment, InstructorProfile, LoginSession, Material, Message, Quiz, QuizQuestion, User
 from app.repository import CourseRepository
 from app.security import create_session, current_user, hash_password, require_role, token_digest, verify_password
@@ -94,7 +94,7 @@ class QuizSubmit(BaseModel):
 
 
 def user_data(user):
-    return {"id": user.id, "name": user.name, "email": user.email, "role": user.role}
+    return {"id": user.id, "name": user.name, "name_ar": demo_account_name_ar(user), "email": user.email, "role": user.role}
 
 
 def instructor_data(db, instructor_id):

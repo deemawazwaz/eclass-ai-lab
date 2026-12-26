@@ -350,3 +350,35 @@ def test_v2_upgrade_transfers_known_demo_courses_without_changing_linked_records
         assert db.get(Course, web_id).instructor_id == transferred_instructor_id
         assert db.get(Course, net_id).instructor_id == original_teacher_id
     engine.dispose()
+
+
+def test_requested_demo_names_update_without_changing_passwords(upgraded_demo):
+    _, factory, client, se_id, _ = upgraded_demo
+    with factory() as db:
+        student = db.scalar(select(User).where(User.email == "student@example.test"))
+        teacher = db.scalar(select(User).where(User.email == "instructor@example.test"))
+        assert (student.name, teacher.name) == ("Deema", "Dr. Hassan")
+        original_hashes = (student.password_hash, teacher.password_hash)
+        # Simulate the prior v3 production display names while retaining profile data.
+        student.name = "Demo Student"
+        teacher.name = "Demo Instructor"
+        profile = db.get(InstructorProfile, teacher.id)
+        profile.display_name = "Dr. Samir"
+        profile.display_name_ar = "د. سمير"
+        original_hours = profile.office_hours
+        db.commit()
+
+    seed.seed_demo()
+    with factory() as db:
+        student = db.scalar(select(User).where(User.email == "student@example.test"))
+        teacher = db.scalar(select(User).where(User.email == "instructor@example.test"))
+        assert (student.name, teacher.name) == ("Deema", "Dr. Hassan")
+        assert (student.password_hash, teacher.password_hash) == original_hashes
+        assert db.get(InstructorProfile, teacher.id).office_hours == original_hours
+
+    student = auth(client, "student@example.test")
+    assert client.get("/api/auth/me", headers=student).json()["name_ar"] == "ديما"
+    teacher = auth(client, "instructor@example.test")
+    assert client.get("/api/auth/me", headers=teacher).json()["name_ar"] == "د. حسن"
+    profile = client.get(f"/api/courses/{se_id}", headers=student).json()["instructor"]
+    assert (profile["name"], profile["name_ar"]) == ("Dr. Hassan", "د. حسن")

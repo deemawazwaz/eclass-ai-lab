@@ -6,7 +6,7 @@ from sqlalchemy import select
 
 from app.db import SessionLocal, migrate
 from app.demo_catalog import (
-    DEMO_COURSE_INSTRUCTORS, DEMO_INSTRUCTOR_PROFILES, EXTRA_DEMO_EVENTS, EXTRA_DEMO_NOTICES,
+    DEMO_ACCOUNT_NAMES, DEMO_COURSE_INSTRUCTORS, DEMO_INSTRUCTOR_PROFILES, EXTRA_DEMO_EVENTS, EXTRA_DEMO_NOTICES,
     INSTRUCTOR_ONLY_COURSES, SAMPLE_COURSES, SE_CAMPUS,
 )
 from app.models import Announcement, CalendarEvent, Course, Enrollment, InstructorProfile, Material, Message, Quiz, User, now
@@ -17,19 +17,25 @@ DEMO_TEXT = """Software engineering is the systematic application of engineering
 ASSIGNMENT_TEXT = "Assignment instructions: Design a small course management system. Submit a use case diagram showing actors and system boundary, a numbered list of functional requirements, and an explanation of two design decisions. Each student must prepare their own diagrams and explanations."
 
 
-def _demo_user(db, email, name, role, password):
+def _demo_user(db, email, name, role, password, previous_name):
     user = db.scalar(select(User).where(User.email == email))
     if user is None:
         user = User(name=name, email=email, role=role, password_hash=hash_password(password))
         db.add(user)
         db.flush()
-    # Do not modify existing credentials or grant demo access to a misconfigured account.
+    # The requested display-only rename applies to exact legacy demo names, never credentials or other accounts.
+    if user.role == role and user.name == previous_name:
+        user.name = name
     return user if user.role == role else None
 
 
 def _profile(db, teacher, profile_key):
-    if db.get(InstructorProfile, teacher.id) is None:
+    profile = db.get(InstructorProfile, teacher.id)
+    if profile is None:
         db.add(InstructorProfile(user_id=teacher.id, is_demo=True, **DEMO_INSTRUCTOR_PROFILES[profile_key]))
+    elif profile_key == "primary" and profile.is_demo and profile.display_name in ("Dr. Samir", "Dr. Samir (Demo)"):
+        profile.display_name = DEMO_INSTRUCTOR_PROFILES[profile_key]["display_name"]
+        profile.display_name_ar = DEMO_INSTRUCTOR_PROFILES[profile_key]["display_name_ar"]
 
 
 def _synthetic_teacher(db, profile_key):
@@ -154,8 +160,10 @@ def seed_demo():
             db.commit()
         if not demo or not password:
             return
-        student = _demo_user(db, "student@example.test", "Demo Student", "student", password)
-        teacher = _demo_user(db, "instructor@example.test", "Demo Instructor", "instructor", password)
+        student_name, _, previous_student_name = DEMO_ACCOUNT_NAMES[("student@example.test", "student")]
+        teacher_name, _, previous_teacher_name = DEMO_ACCOUNT_NAMES[("instructor@example.test", "instructor")]
+        student = _demo_user(db, "student@example.test", student_name, "student", password, previous_student_name)
+        teacher = _demo_user(db, "instructor@example.test", teacher_name, "instructor", password, previous_teacher_name)
         if student is None or teacher is None:
             return
         _profile(db, teacher, "primary")
