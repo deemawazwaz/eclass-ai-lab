@@ -1,3 +1,5 @@
+import json
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -77,6 +79,53 @@ def test_offline_quiz_is_source_based():
         assert len(question["options"]) == 4
         assert question["source_title"] == "Requirements"
         assert question["options"][question["correct_index"]] in question["explanation"]
+
+
+BILINGUAL_LECTURE = (
+    "A relational database stores data in tables with rows and columns. "
+    "A primary key uniquely identifies a row and foreign keys reference related records. "
+    "Normalization reduces duplication and maintains integrity across tables.\n"
+    "تخزن قواعد البيانات العلائقية المعلومات في جداول تحتوي صفوف وأعمدة. "
+    "يحدد المفتاح الأساسي السجل الفريد وتربط المفاتيح الخارجية الجداول. "
+    "يساعد التطبيع في تقليل التكرار والحفاظ على سلامة البيانات."
+)
+
+
+def test_offline_bilingual_quiz_keeps_options_in_question_language():
+    quiz = make_quiz([resource("Database fundamentals", BILINGUAL_LECTURE)],
+                     "", adapter=Offline(), count=6)
+    assert len(quiz) == 6
+    english, arabic = 0, 0
+    for item in quiz:
+        assert item["options"][item["correct_index"]] in item["explanation"]
+        if item["prompt"].startswith("أكمل العبارة"):
+            arabic += 1
+            assert all(re.fullmatch(r"[\u0600-\u06ff]+", option) for option in item["options"])
+        else:
+            english += 1
+            assert item["prompt"].startswith("Complete the source statement:")
+            assert all(re.fullmatch(r"[a-zA-Z]+", option) for option in item["options"])
+    assert english and arabic
+
+
+def test_provider_mixed_language_choices_use_consistent_fallback():
+    class MixedProvider:
+        def generate(self, prompt, json_output=False):
+            assert json_output
+            assert "do not mix Arabic and English distractors" in prompt
+            return json.dumps([{
+                "prompt": "Which kind of database stores rows and columns?",
+                "options": ["relational", "جدول", "records", "التطبيع"],
+                "correct_index": 0,
+                "explanation": "A relational database stores rows and columns.",
+                "source_title": "Database fundamentals",
+            }])
+
+    quiz = make_quiz([resource("Database fundamentals", BILINGUAL_LECTURE)],
+                     "database", adapter=MixedProvider())
+    assert quiz
+    assert all(item["prompt"].startswith("Complete the source statement:") for item in quiz)
+    assert all(re.fullmatch(r"[a-zA-Z]+", option) for item in quiz for option in item["options"])
 
 
 def test_scoring():
