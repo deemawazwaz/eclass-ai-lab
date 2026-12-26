@@ -7,7 +7,7 @@ const $ = (tag, className, text, raw=false) => {
 };
 const root = document.getElementById("app");
 const account = document.getElementById("account");
-const state = {token: sessionStorage.getItem("eclass-token"), user:null, courses:[], course:null, tab:null, quiz:null, page:"courses", month:new Date(new Date().getFullYear(),new Date().getMonth(),1)};
+const state = {token: sessionStorage.getItem("eclass-token"), user:null, courses:[], course:null, tab:null, quiz:null, page:"dashboard", month:new Date(new Date().getFullYear(),new Date().getMonth(),1)};
 const roleLabel = {student:"Student",instructor:"Instructor",admin:"Administrator"};
 const btn = (text, cls, action) => {
   const b = $("button",cls,text); b.type="button"; b.addEventListener("click",action); return b;
@@ -41,7 +41,7 @@ async function api(path, method="GET", body){
     throw new Error(detail);}
   return result;
 }
-function logoutLocal(){state.token=null;state.user=null;state.course=null;state.quiz=null;state.page="courses";sessionStorage.removeItem("eclass-token");account.replaceChildren();}
+function logoutLocal(){state.token=null;state.user=null;state.course=null;state.quiz=null;state.page="dashboard";sessionStorage.removeItem("eclass-token");account.replaceChildren();}
 function renderAccount(){
   account.replaceChildren();
   if(!state.user)return;
@@ -53,7 +53,7 @@ function renderLogin(){
   story.append($("div","eyebrow","Software Engineering Laboratory"),$("h2","","Your learning portal"),$("p","","Access course materials, academic support and your study schedule in one place."));
   const subjects=$("div","login-subjects");
   for(const title of ["Courses","Materials","Announcements","Calendar"])subjects.append($("span","",title));
-  story.append(subjects);
+  story.append(subjects,icon("welcome","login-art"));
   card.append($("div","eyebrow","PPU · Academic workspace"),$("h1","","Welcome back"),$("p","muted","Sign in to access your courses, resources, and learning support."));
   const email=labeled("Email","email"),pw=labeled("Password","password"),status=$("div"),form=$("form");
   const go=$("button","primary","Sign in");go.type="submit";
@@ -65,39 +65,47 @@ function renderLogin(){
 }
 async function loadDashboard(){
   renderAccount();state.courses=await api("/api/courses");
-  if(state.user.role==="admin"){state.page="admin";renderAdmin();return;}
+  if(state.user.role==="admin"){state.page="admin";renderWorkspace();return;}
   state.course=state.courses.find(c=>c.id===state.course?.id)||state.courses.find(c=>c.code==="SE101")||state.courses[0]||null;
   state.tab=state.user.role==="student"?"Ask assistant":"Materials";
-  state.page="courses";
+  state.page="dashboard";
   renderWorkspace();
 }
 function courseTitle(course) {return language()==="ar" && course.title_ar ? course.title_ar : course.title;}
 function localized(item, field){return language()==="ar" && item[field+"_ar"] ? item[field+"_ar"] : item[field];}
 function openCourse(course){state.course=course;state.quiz=null;state.tab=state.user.role==="student"?"Ask assistant":"Materials";state.page="course";renderWorkspace();}
+function icon(name,className="nav-symbol"){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("class",className);svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+  const use=document.createElementNS("http://www.w3.org/2000/svg","use");
+  use.setAttribute("href","/static/campus-icons.svg#"+name);svg.append(use);return svg;
+}
+function navigate(page){state.page=page;renderWorkspace();}
 function pageNav(){
   const nav=$("nav","global-nav");nav.setAttribute("aria-label",t("Academic workspace"));
-  const first=state.user.role==="admin"?["admin","Administration","▤"]:["courses","Courses","▤"];
-  for(const [key,label,icon] of [first,["announcements","Announcements","▧"],["calendar","Calendar","▦"]]){
+  const entries=state.user.role==="admin"?[["admin","Administration","admin"]]:[["dashboard","Overview","overview"],["courses","Courses","courses"]];
+  nav.append($("span","nav-section-label","Workspace"));
+  for(const [key,label,glyph] of [...entries,["announcements","Announcements","announcements"],["calendar","Calendar","calendar"]]){
     const active=state.page===key || (key==="courses"&&state.page==="course");
-    const b=btn("", "nav-link"+(active?" active":""),()=>{state.page=key;renderWorkspace();});
-    const symbol=$("span","nav-symbol",icon);symbol.setAttribute("aria-hidden","true");
-    b.append(symbol,$("span","",label));if(active)b.setAttribute("aria-current","page");nav.append(b);
+    const b=btn("", "nav-link"+(active?" active":""),()=>navigate(key)); b.append(icon(glyph),$("span","",label));if(active)b.setAttribute("aria-current","page");nav.append(b);
   }
-  return nav;
+  const bottom=$("div","sidebar-note"); bottom.append(icon("courses"),$("strong","","eClass AI"),$("small","","Software Engineering Laboratory"));
+  nav.append(bottom);return nav;
 }
 function renderWorkspace(){
-  root.replaceChildren(pageNav());
-  if(state.page==="announcements"){renderAnnouncements(root);return;}
-  if(state.page==="calendar"){renderCalendar(root);return;}
-  if(state.page==="admin"){renderAdmin();return;}
-  if(state.page!=="course"){renderCourseDirectory(root);return;}
+  const shell=$("div","workspace-shell"),pane=$("section","workspace-content");shell.append(pageNav(),pane);root.replaceChildren(shell);
+  if(state.page==="announcements"){renderAnnouncements(pane);return;}
+  if(state.page==="calendar"){renderCalendar(pane);return;}
+  if(state.page==="admin"){renderAdmin(pane);return;}
+  if(state.page==="dashboard"){renderOverview(pane);return;}
+  if(state.page!=="course"){renderCourseDirectory(pane);return;}
   const layout=$("div","layout"),side=$("aside","sidebar"),sc=$("div","card"),list=$("div","course-list"),main=$("section");
   sc.append($("div","eyebrow","My courses"));
   for(const course of state.courses){
     const b=btn("", "course-btn"+(state.course?.id===course.id?" active":""),()=>openCourse(course));
     b.append($("small","course-code",course.code),$("strong","",courseTitle(course),true));list.append(b);}
   if(!state.courses.length)list.append($("p","muted","No courses assigned."));
-  sc.append(list);side.append(sc);layout.append(side,main);root.append(layout);
+  sc.append(list);side.append(sc);layout.append(side,main);pane.append(layout);
   if(!state.course){main.append($("div","card empty","Contact your administrator to access a course."));return;}
   const hero=$("div","hero");hero.append($("div","eyebrow",state.course.code),$("h1","",courseTitle(state.course),true),$("p","muted","Your course-specific academic workspace"));
   main.append(hero);
@@ -115,21 +123,64 @@ function renderWorkspace(){
 function pageHeading(title,description){
   const wrap=$("div","page-heading");wrap.append($("h1","",title),$("p","muted",description));return wrap;
 }
-function renderCourseDirectory(parent){
-  const title=pageHeading("My courses","Select a course to view its resources and activities.");
-  title.append($("span","count",String(state.courses.length)));
-  parent.append(title);
+const courseArt={DB201:["database","0"],DS204:["structures","1"],NET203:["network","2"],SE101:["engineering","3"],WEB202:["web","4"]};
+function courseCards(parent){
   if(!state.courses.length){parent.append($("div","card empty","No courses assigned."));return;}
   const grid=$("div","course-grid");
   state.courses.forEach((course,i)=>{
-    const tile=$("article","course-tile");tile.dataset.color=String(i%4);
-    const header=$("div","course-tile-header"),code=$("span","course-code",course.code),mark=$("span","course-mark",course.code.match(/^[A-Z]+/i)?.[0]||"");mark.setAttribute("aria-hidden","true");header.append(code,mark);
-    const body=$("div","course-tile-body"),h=$("h2","",courseTitle(course),true),open=btn("Open course","course-open",()=>openCourse(course));
+    const tile=$("article","course-tile"),art=courseArt[course.code]||["book",String(i%5)];tile.dataset.color=art[1];
+    const header=$("div","course-tile-header"),code=$("span","course-code",course.code,true),mark=icon(art[0],"course-illustration");
+    header.append(code,mark);
+    const body=$("div","course-tile-body"),h=$("h2","",courseTitle(course),true),open=btn("","course-open",()=>openCourse(course));
+    open.append($("span","","Open course"),icon("arrow","course-arrow"));
     body.append(h,open);tile.append(header,body);
     tile.addEventListener("click",event=>{if(!open.contains(event.target))openCourse(course);});
     grid.append(tile);
-  });
-  parent.append(grid);
+  });parent.append(grid);
+}
+function renderCourseDirectory(parent){
+  const title=pageHeading("My courses","Select a course to view its resources and activities.");
+  title.append($("span","count",String(state.courses.length)));parent.append(title);courseCards(parent);
+}
+function metric(label,glyph,count,action){
+  const b=btn("","overview-metric",action),circle=$("span","metric-icon"),value=$("strong","metric-number",String(count),true),text=$("span","metric-label",label);
+  circle.append(icon(glyph));b.append(circle,$("span","metric-text"));b.lastChild.append(value,text);return {button:b,value};
+}
+function sectionHeading(title,actionLabel,action){
+  const h=$("div","section-heading");h.append($("h2","",title));
+  if(action){const b=btn("","text-action",action);b.append($("span","",actionLabel),icon("arrow","course-arrow"));h.append(b);}
+  return h;
+}
+function renderOverview(parent){
+  const welcome=$("section","dashboard-welcome"),copy=$("div","welcome-copy"),greet=language()==="ar"?"أهلاً بك، ":"Welcome back, ";
+  copy.append($("span","welcome-kicker","Academic workspace"),$("h1","",greet+state.user.name,true),$("p","","Your courses, announcements and schedule, all in one place."));
+  const date=$("time","welcome-date",displayDate(dateKey(new Date()),{weekday:"long",month:"long",day:"numeric"}),true);
+  copy.append(date);welcome.append(copy,icon("welcome","welcome-art"));parent.append(welcome);
+  const summary=$("div","overview-metrics"),courses=metric("My courses","courses",state.courses.length,()=>navigate("courses")),notices=metric("Announcements","announcements","—",()=>navigate("announcements")),events=metric("Upcoming events","calendar","—",()=>navigate("calendar"));
+  summary.append(courses.button,notices.button,events.button);parent.append(summary);
+  const grid=$("div","overview-grid"),left=$("section","overview-courses"),right=$("aside","overview-updates");
+  left.append(sectionHeading("My courses","View all",()=>navigate("courses")));courseCards(left);
+  const news=$("section","dashboard-panel"),newsList=$("div","dashboard-list"),schedule=$("section","dashboard-panel"),agenda=$("div","dashboard-list");
+  news.append(sectionHeading("Recent announcements","View all",()=>navigate("announcements")),newsList);
+  schedule.append(sectionHeading("Upcoming events","View calendar",()=>navigate("calendar")),agenda);
+  newsList.append($("p","muted","Loading…"));agenda.append($("p","muted","Loading…"));right.append(schedule,news);grid.append(left,right);parent.append(grid);
+  api("/api/calendar").then(items=>{
+    const upcoming=items.filter(e=>e.date>=dateKey(new Date())).sort((a,b)=>a.date.localeCompare(b.date));events.value.textContent=String(upcoming.length);agenda.replaceChildren();
+    if(!upcoming.length){agenda.append($("p","muted","No upcoming events."));return;}
+    for(const e of upcoming.slice(0,3)){
+      const row=$("div","dashboard-event"),stamp=$("div","date-stamp");
+      stamp.append($("strong","",displayDate(e.date,{day:"numeric"}),true),$("small","",displayDate(e.date,{month:"short"}),true));
+      const info=$("div","update-info");info.append($("span","update-code",e.course_code,true),$("strong","",localized(e,"title"),true));row.append(stamp,info);agenda.append(row);
+    }
+  }).catch(error=>{showError(agenda,error);});
+  api("/api/announcements").then(items=>{
+    notices.value.textContent=String(items.length);newsList.replaceChildren();
+    if(!items.length){newsList.append($("p","muted","No announcements available."));return;}
+    for(const n of items.slice(0,3)){
+      const row=$("div","dashboard-notice"),symbol=$("span","notice-icon");symbol.append(icon("announcements"));
+      const info=$("div","update-info");info.append($("span","update-code",n.course_code,true),$("strong","",localized(n,"title"),true),$("small","muted",displayDate(n.published_at,{month:"short",day:"numeric"}),true));row.append(symbol,info);newsList.append(row);
+    }
+  }).catch(error=>{showError(newsList,error);});
 }
 function courseFilter(items){
   const values=[...new Map(items.map(x=>[x.course_id,[x.course_id,localized(x,"course_title")]])).values()];
@@ -308,8 +359,8 @@ function simpleForm(card, title, fields, buttonText, action){
   heading(card,title);const form=$("form"),status=$("div"),submit=$("button","primary",buttonText);submit.type="submit";fields.forEach(f=>form.append(f.wrap));form.append(submit,status);card.append(form);
   form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;try{await action();await loadDashboard();}catch(err){showError(status,err);}finally{submit.disabled=false;}});
 }
-async function renderAdmin(){
-  root.replaceChildren(pageNav());const hero=$("div","hero");hero.append($("div","eyebrow","Administration"),$("h1","","Manage academic access"),$("p","","Create accounts and courses, assign teachers, and enroll students."));root.append(hero);
+async function renderAdmin(pane){
+  const hero=$("div","hero");hero.append($("div","eyebrow","Administration"),$("h1","","Manage academic access"),$("p","","Create accounts and courses, assign teachers, and enroll students."));pane.append(hero);
   try{
     const users=await api("/api/admin/users"),u=$("div","card"),c=$("div","card"),en=$("div","card"),list=$("div","card");
     const name=labeled("Full name","text"),email=labeled("Email","email"),pw=labeled("Password (10+ characters)","password"),role=selectField("Role",[["student","Student"],["instructor","Instructor"],["admin","Administrator"]]);
@@ -321,8 +372,8 @@ async function renderAdmin(){
     heading(list,"Accounts and courses");
     for(const person of users){const r=$("div","material row between");r.append($("strong","",person.name,true),$("span","badge",roleLabel[person.role]));list.append(r);}
     for(const course of state.courses){const r=$("div","material row between");r.append($("strong","",courseTitle(course),true),$("span","badge",course.code));list.append(r);}
-    root.append(u,c,en,list);
-  }catch(e){showError(root,e);}
+    pane.append(u,c,en,list);
+  }catch(e){showError(pane,e);}
 }
 const themeKey="eclass-theme";
 function applyPreferences(){

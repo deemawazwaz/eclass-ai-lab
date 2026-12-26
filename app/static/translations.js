@@ -1,6 +1,9 @@
 "use strict";
 // Interface strings only. Course data and user-authored content remain unchanged.
 const arabic = {
+  "Overview":"الرئيسية","Workspace":"مساحة العمل","Your courses, announcements and schedule, all in one place.":"مساقاتك وإعلاناتك وجدولك الدراسي في مكان واحد.",
+  "Upcoming events":"المواعيد القادمة","Recent announcements":"آخر الإعلانات","View all":"عرض الكل","View calendar":"عرض التقويم","No upcoming events.":"لا توجد مواعيد قادمة.",
+
   "Academic workspace":"البوابة الأكاديمية",
   "eClass AI — academic workspace":"إي كلاس AI — البوابة الأكاديمية",
   "eClass AI · Software Engineering Laboratory · PPU":"إي كلاس AI · مختبر هندسة البرمجيات · PPU",

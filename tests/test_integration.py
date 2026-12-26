@@ -188,6 +188,11 @@ def test_frontend_assets_and_api_documentation(system):
         assert media_type in response.headers["content-type"]
         assert response.content
 
+    icons = client.get("/static/campus-icons.svg")
+    assert icons.status_code == 200
+    assert "image/svg+xml" in icons.headers["content-type"]
+    assert 'id="database"' in icons.text and 'id="welcome"' in icons.text
+
     font_css = client.get("/static/fonts.css").text
     for filename in ("plex-latin-400-700.woff2", "plex-arabic-400.woff2",
                      "plex-arabic-600.woff2", "plex-arabic-700.woff2"):
