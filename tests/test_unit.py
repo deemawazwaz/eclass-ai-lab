@@ -108,24 +108,70 @@ def test_offline_bilingual_quiz_keeps_options_in_question_language():
     assert english and arabic
 
 
-def test_provider_mixed_language_choices_use_consistent_fallback():
-    class MixedProvider:
-        def generate(self, prompt, json_output=False):
-            assert json_output
-            assert "do not mix Arabic and English distractors" in prompt
-            return json.dumps([{
-                "prompt": "Which kind of database stores rows and columns?",
-                "options": ["relational", "جدول", "records", "التطبيع"],
-                "correct_index": 0,
-                "explanation": "A relational database stores rows and columns.",
-                "source_title": "Database fundamentals",
-            }])
+class QuizProvider:
+    def __init__(self, item):
+        self.item = item
+        self.calls = []
 
+    def generate(self, prompt, json_output=False):
+        self.calls.append((prompt, json_output))
+        return json.dumps([self.item])
+
+
+def _provider_item(prompt, options):
+    return {
+        "prompt": prompt,
+        "options": options,
+        "correct_index": 0,
+        "explanation": "A relational database stores rows and columns.",
+        "source_title": "Database fundamentals",
+    }
+
+
+def _assert_quiz_provider_called(provider):
+    assert len(provider.calls) == 1
+    prompt, json_output = provider.calls[0]
+    assert json_output is True
+    assert "do not mix Arabic and English distractors" in prompt
+
+
+@pytest.mark.parametrize(("prompt", "options"), [
+    pytest.param("Which kind of database stores rows and columns?",
+                 ["relational", "جدول", "records", "التطبيع"], id="mixed-options"),
+    pytest.param("أين تخزن قاعدة البيانات العلائقية البيانات؟",
+                 ["indexes", "files", "tables", "keys"], id="arabic-prompt-latin-options"),
+    pytest.param("Where does a relational database store data?",
+                 ["فهرس", "ملفات", "جداول", "مفاتيح"], id="latin-prompt-arabic-options"),
+    pytest.param("Where does a relational database store data?",
+                 ["rows جدول", "files", "records", "keys"], id="balanced-mixed-option"),
+])
+def test_provider_mismatched_language_uses_consistent_fallback(prompt, options):
+    provider = QuizProvider(_provider_item(prompt, options))
     quiz = make_quiz([resource("Database fundamentals", BILINGUAL_LECTURE)],
-                     "database", adapter=MixedProvider())
+                     "database", adapter=provider)
+    _assert_quiz_provider_called(provider)
     assert quiz
+    assert provider.item not in quiz
     assert all(item["prompt"].startswith("Complete the source statement:") for item in quiz)
     assert all(re.fullmatch(r"[a-zA-Z]+", option) for item in quiz for option in item["options"])
+
+
+@pytest.mark.parametrize(("prompt", "options"), [
+    pytest.param("Where does a relational database store data?",
+                 ["tables", "files", "indexes", "keys"], id="latin"),
+    pytest.param("أين تخزن قاعدة البيانات العلائقية البيانات؟",
+                 ["جداول", "ملفات", "فهارس", "مفاتيح"], id="arabic"),
+    pytest.param("How many choices are available?",
+                 ["1", "2", "3", "4"], id="neutral-numbers"),
+    pytest.param("أي رمز يمثل المقارنة؟",
+                 ["=", ">", "<", "!="], id="neutral-symbols"),
+])
+def test_provider_consistent_language_preserves_item(prompt, options):
+    provider = QuizProvider(_provider_item(prompt, options))
+    quiz = make_quiz([resource("Database fundamentals", BILINGUAL_LECTURE)],
+                     "database", adapter=provider)
+    _assert_quiz_provider_called(provider)
+    assert quiz == [provider.item]
 
 
 def test_scoring():
