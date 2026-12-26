@@ -3,7 +3,7 @@ import os
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
-from app.models import Base
+from app.models import Announcement, Base, CalendarEvent
 
 
 def database_url():
@@ -30,13 +30,18 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def migrate(target=engine):
-    # Versioned initial migration; subsequent versions must be added explicitly.
+    # Additive, versioned migrations. Existing courses, sessions and grades are untouched.
     with target.begin() as conn:
         conn.execute(text("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY)"))
         applied = conn.execute(text("SELECT version FROM schema_migrations WHERE version=1")).first()
         if not applied:
             Base.metadata.create_all(conn)
             conn.execute(text("INSERT INTO schema_migrations(version) VALUES (1)"))
+        campus_applied = conn.execute(text("SELECT version FROM schema_migrations WHERE version=2")).first()
+        if not campus_applied:
+            Announcement.__table__.create(conn, checkfirst=True)
+            CalendarEvent.__table__.create(conn, checkfirst=True)
+            conn.execute(text("INSERT INTO schema_migrations(version) VALUES (2)"))
 
 
 def get_db():

@@ -1,6 +1,7 @@
 import io
 import json
 from contextlib import asynccontextmanager
+from datetime import timezone
 from pathlib import Path
 from typing import Literal
 
@@ -15,7 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.assistant import answer_question, make_quiz, score_questions
 from app.db import get_db, migrate
-from app.models import Course, Enrollment, LoginSession, Material, Message, Quiz, QuizQuestion, User
+from app.demo_catalog import arabic_course_title
+from app.models import Announcement, CalendarEvent, Course, Enrollment, LoginSession, Material, Message, Quiz, QuizQuestion, User
 from app.repository import CourseRepository
 from app.security import create_session, current_user, hash_password, require_role, token_digest, verify_password
 from app.seed import seed_demo
@@ -97,7 +99,7 @@ def user_data(user):
 
 def course_data(course):
     return {"id": course.id, "code": course.code, "title": course.title,
-            "instructor_id": course.instructor_id, "guidance": course.guidance}
+            "title_ar": arabic_course_title(course), "instructor_id": course.instructor_id, "guidance": course.guidance}
 
 
 def material_data(material, include_content=True):
@@ -157,6 +159,69 @@ def logout(request: Request, user: User = Depends(current_user), db: Session = D
 @app.get("/api/courses")
 def courses(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return [course_data(c) for c in CourseRepository(db).accessible(user)]
+
+
+def campus_course_data(course):
+    return {"course_id": course.id, "course_code": course.code, "course_title": course.title,
+            "course_title_ar": arabic_course_title(course)}
+
+
+def campus_course_ids(db, user, course_id=None):
+    if course_id is not None:
+        return [check_course(db, user, course_id).id]
+    return [c.id for c in CourseRepository(db).accessible(user)]
+
+
+def announcement_data(item, course):
+    published = item.published_at
+    if published.tzinfo is None:
+        published = published.replace(tzinfo=timezone.utc)
+    return {"id": item.id, **campus_course_data(course), "title": item.title, "title_ar": item.title_ar,
+            "body": item.body, "body_ar": item.body_ar, "published_at": published.isoformat()}
+
+
+def announcement_list(db, user, course_id=None):
+    ids = campus_course_ids(db, user, course_id)
+    query = (select(Announcement, Course)
+             .join(Course, Announcement.course_id == Course.id)
+             .where(Announcement.course_id.in_(ids))
+             .order_by(Announcement.published_at.desc(), Announcement.id.desc()))
+    return [announcement_data(item, course) for item, course in db.execute(query)]
+
+
+@app.get("/api/announcements")
+def announcements(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return announcement_list(db, user)
+
+
+@app.get("/api/courses/{course_id}/announcements")
+def course_announcements(course_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return announcement_list(db, user, course_id)
+
+
+def calendar_data(item, course):
+    return {"id": item.id, **campus_course_data(course), "title": item.title, "title_ar": item.title_ar,
+            "description": item.description, "description_ar": item.description_ar,
+            "date": item.date.isoformat(), "kind": item.kind}
+
+
+def calendar_list(db, user, course_id=None):
+    ids = campus_course_ids(db, user, course_id)
+    query = (select(CalendarEvent, Course)
+             .join(Course, CalendarEvent.course_id == Course.id)
+             .where(CalendarEvent.course_id.in_(ids))
+             .order_by(CalendarEvent.date, CalendarEvent.id))
+    return [calendar_data(item, course) for item, course in db.execute(query)]
+
+
+@app.get("/api/calendar")
+def calendar(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return calendar_list(db, user)
+
+
+@app.get("/api/courses/{course_id}/calendar")
+def course_calendar(course_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return calendar_list(db, user, course_id)
 
 
 @app.get("/api/admin/users")

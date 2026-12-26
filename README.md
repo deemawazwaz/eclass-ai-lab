@@ -1,6 +1,6 @@
 # eClass AI — Software Engineering Laboratory
 
-An independent course-specific academic assistant prototype, based on the team's submitted Track B proposal. This laboratory version has three roles, instructor-managed approved course materials, source-based learning assistance and saved conversations, MCQ practice quizzes with feedback, and instructor reports. Direct integration into university eClass is **not implemented**.
+An independent course-specific academic assistant prototype, based on the team's submitted Track B proposal. This laboratory version has three roles, instructor-managed approved course materials, source-based learning assistance and saved conversations, MCQ practice quizzes with feedback, instructor reports, and a bilingual campus-style workspace with announcements and an academic calendar. Direct integration into university eClass is **not implemented**.
 
 ## Run locally (fastest)
 
@@ -31,7 +31,7 @@ Open http://127.0.0.1:8000. Local demonstrations use SQLite and sample data. Dem
 
 ## API model (optional but required to demonstrate generative AI)
 
-Set `GEMINI_API_KEY` in your local environment or hosting provider's secret settings; never put it in source or paste it into chat. Set `GEMINI_MODEL` to a model available to your account. The provider adapter uses only retrieved course excerpts, instructor guidance and request text. Without a key or if the provider call fails, the app presents clearly labelled source retrieval and extractive practice questions, not generated explanations. The external API integration has not been live-tested because a key wasn't supplied. Use only authorized teaching content and avoid personal details in requests.
+Set `GEMINI_API_KEY` in your local environment or hosting provider's secret settings; never put it in source or paste it into chat. Set `GEMINI_MODEL` to a model available to your account. The provider adapter uses only retrieved course excerpts, instructor guidance and request text. Without a key or if the provider call fails, the app presents clearly labelled source retrieval and extractive practice questions, not generated explanations. The configured Gemini integration was verified on the hosted preview with synthetic course questions. Use only authorized teaching content and avoid personal details in requests.
 
 ## Local container environment
 
@@ -41,7 +41,7 @@ Install Docker Desktop/Engine with Compose. Copy `.env.example` to `.env`, use a
 docker compose up --build
 ```
 
-The web container uses PostgreSQL; startup runs migration 001 and optional demo seeding. The database is persisted in a named volume. The Docker configuration is prepared, not executed in the authoring environment.
+The web container uses PostgreSQL; startup runs versioned migrations and optional demo seeding. The database is persisted in a named volume. The hosted Railway preview uses PostgreSQL.
 
 ## Tests
 
@@ -51,7 +51,14 @@ node --check app/static/app.js
 python -m pytest -q
 ```
 
-The current verified result is 15 passing tests (7 unit, 8 API integration) using actual isolated SQLite databases and an offline provider substitute. This does not mean PostgreSQL, live Gemini or cloud deployment have been tested. The test suite also verifies frontend asset delivery and the published OpenAPI authentication metadata. Synthetic text PDF upload was tested; also verify a real authorized course PDF locally.
+Automated tests use isolated SQLite databases and an offline provider substitute. The hosted preview has been separately checked with PostgreSQL and Gemini. The test suite also verifies frontend asset delivery and the published OpenAPI authentication metadata. Synthetic text PDF upload was tested; also verify a real authorized course PDF locally.
+
+## Workspace preferences and demo content
+
+- The language selector switches the interface between English and Arabic, including right-to-left layout. Selected course material and user-generated content are displayed as provided.
+- Light, dark, and system themes and language preferences are stored on the current browser. No account data is changed.
+- Demo courses, announcements and academic calendar events are sample data, not official PPU communications or actual deadlines. Announcements and calendar events are read-only in this prototype and scoped to courses the signed-in user may access.
+- The hosted preview is at https://eclass-ai-lab-production.up.railway.app/.
 
 ## Architecture
 
@@ -68,4 +75,4 @@ The current verified result is 15 passing tests (7 unit, 8 API integration) usin
 See [docs/DELIVERY_CHECKLIST.md](docs/DELIVERY_CHECKLIST.md) and [docs/jira_backlog.csv](docs/jira_backlog.csv). Import tickets into Jira after the team confirms estimates/ownership. Every teammate should perform their own assigned implementation/review, use their own GitHub account and record real commits. Do not manufacture contribution history, completed issues, review approvals, workflow logs or deployment evidence.
 
 ## Production
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Configure production database credentials, generated demo passwords if needed, provider key, and the GitHub Actions deploy-hook secret. Use the cloud platform's actual URL once deployed. Do not publish actual student data.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Configure production database credentials, generated demo passwords if needed, provider key, and cloud deployment credentials. The preview deploys from the bootstrap branch; the final main-branch CD workflow needs genuine team review and verification. Do not publish actual student data.

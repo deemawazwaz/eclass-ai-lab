@@ -1,13 +1,13 @@
 "use strict";
-const $ = (tag, className, text) => {
+const $ = (tag, className, text, raw=false) => {
   const el = document.createElement(tag);
   if (className) el.className = className;
-  if (text !== undefined) el.textContent = text;
+  if (text !== undefined) el.textContent = raw ? text : t(text);
   return el;
 };
 const root = document.getElementById("app");
 const account = document.getElementById("account");
-const state = {token: sessionStorage.getItem("eclass-token"), user:null, courses:[], course:null, tab:null, quiz:null};
+const state = {token: sessionStorage.getItem("eclass-token"), user:null, courses:[], course:null, tab:null, quiz:null, page:"courses", month:new Date(new Date().getFullYear(),new Date().getMonth(),1)};
 const roleLabel = {student:"Student",instructor:"Instructor",admin:"Administrator"};
 const btn = (text, cls, action) => {
   const b = $("button",cls,text); b.type="button"; b.addEventListener("click",action); return b;
@@ -41,53 +41,70 @@ async function api(path, method="GET", body){
     throw new Error(detail);}
   return result;
 }
-function logoutLocal(){state.token=null;state.user=null;state.course=null;state.quiz=null;sessionStorage.removeItem("eclass-token");account.replaceChildren();}
+function logoutLocal(){state.token=null;state.user=null;state.course=null;state.quiz=null;state.page="courses";sessionStorage.removeItem("eclass-token");account.replaceChildren();}
 function renderAccount(){
   account.replaceChildren();
   if(!state.user)return;
-  const name=$("div","account-name");name.dataset.initial=state.user.name.slice(0,1).toUpperCase();name.append($("strong","",state.user.name),$("small","",roleLabel[state.user.role]));
+  const name=$("div","account-name");name.dataset.initial=state.user.name.slice(0,1).toUpperCase();name.append($("strong","",state.user.name,true),$("small","",roleLabel[state.user.role]));
   account.append(name,btn("Sign out","secondary",async()=>{try{await api("/api/auth/logout","POST");}finally{logoutLocal();renderLogin();}}));
 }
 function renderLogin(){
   root.replaceChildren();const box=$("section","login"),story=$("section","login-story"),card=$("div","card");
-  const pitch=$("h2","","Study smarter. ");pitch.append($("span","","Learn with confidence."));
-  const points=$("div","login-points");
-  for(const [icon,title,detail] of [["✦","Ask & understand","Course-grounded academic support"],["✓","Practice & progress","Quizzes with instant feedback"],["↗","Learn from sources","Approved course materials"]]){
-    const item=$("div","login-point"),mark=$("span","point-icon",icon),copy=$("div");mark.setAttribute("aria-hidden","true");
-    copy.append($("strong","",title),$("small","",detail));item.append(mark,copy);points.append(item);
-  }
-  story.append($("div","eyebrow","Learning, reimagined"),pitch,$("p","","A focused academic workspace for your courses, questions and practice."),points);
+  story.append($("div","eyebrow","Software Engineering Laboratory"),$("h2","","Your learning portal"),$("p","","Access course materials, academic support and your study schedule in one place."));
+  const subjects=$("div","login-subjects");
+  for(const title of ["Courses","Materials","Announcements","Calendar"])subjects.append($("span","",title));
+  story.append(subjects);
   card.append($("div","eyebrow","PPU · Academic workspace"),$("h1","","Welcome back"),$("p","muted","Sign in to access your courses, resources, and learning support."));
   const email=labeled("Email","email"),pw=labeled("Password","password"),status=$("div"),form=$("form");
   const go=$("button","primary","Sign in");go.type="submit";
   form.append(email.wrap,pw.wrap,go,status);
-  form.addEventListener("submit",async e=>{e.preventDefault();go.disabled=true;go.textContent="Signing in…";
+  form.addEventListener("submit",async e=>{e.preventDefault();go.disabled=true;go.textContent=t("Signing in…");
     try{const data=await api("/api/auth/login","POST",{email:email.input.value,password:pw.input.value});state.token=data.token;state.user=data.user;sessionStorage.setItem("eclass-token",data.token);await loadDashboard();}
-    catch(err){showError(status,err);}finally{go.disabled=false;go.textContent="Sign in";}});
+    catch(err){showError(status,err);}finally{go.disabled=false;go.textContent=t("Sign in");}});
   card.append(form,$("p","login-note","Use your assigned demonstration or course account."));box.append(story,card);root.append(box);
 }
 async function loadDashboard(){
   renderAccount();state.courses=await api("/api/courses");
-  if(state.user.role==="admin"){renderAdmin();return;}
-  state.course=state.courses.find(c=>c.id===state.course?.id)||state.courses[0]||null;
+  if(state.user.role==="admin"){state.page="admin";renderAdmin();return;}
+  state.course=state.courses.find(c=>c.id===state.course?.id)||state.courses.find(c=>c.code==="SE101")||state.courses[0]||null;
   state.tab=state.user.role==="student"?"Ask assistant":"Materials";
+  state.page="courses";
   renderWorkspace();
 }
+function courseTitle(course) {return language()==="ar" && course.title_ar ? course.title_ar : course.title;}
+function localized(item, field){return language()==="ar" && item[field+"_ar"] ? item[field+"_ar"] : item[field];}
+function openCourse(course){state.course=course;state.quiz=null;state.tab=state.user.role==="student"?"Ask assistant":"Materials";state.page="course";renderWorkspace();}
+function pageNav(){
+  const nav=$("nav","global-nav");nav.setAttribute("aria-label",t("Academic workspace"));
+  const first=state.user.role==="admin"?["admin","Administration","▤"]:["courses","Courses","▤"];
+  for(const [key,label,icon] of [first,["announcements","Announcements","▧"],["calendar","Calendar","▦"]]){
+    const active=state.page===key || (key==="courses"&&state.page==="course");
+    const b=btn("", "nav-link"+(active?" active":""),()=>{state.page=key;renderWorkspace();});
+    const symbol=$("span","nav-symbol",icon);symbol.setAttribute("aria-hidden","true");
+    b.append(symbol,$("span","",label));if(active)b.setAttribute("aria-current","page");nav.append(b);
+  }
+  return nav;
+}
 function renderWorkspace(){
-  root.replaceChildren();const layout=$("div","layout"),side=$("aside","sidebar"),sc=$("div","card"),list=$("div","course-list"),main=$("section");
+  root.replaceChildren(pageNav());
+  if(state.page==="announcements"){renderAnnouncements(root);return;}
+  if(state.page==="calendar"){renderCalendar(root);return;}
+  if(state.page==="admin"){renderAdmin();return;}
+  if(state.page!=="course"){renderCourseDirectory(root);return;}
+  const layout=$("div","layout"),side=$("aside","sidebar"),sc=$("div","card"),list=$("div","course-list"),main=$("section");
   sc.append($("div","eyebrow","My courses"));
   for(const course of state.courses){
-    const b=btn("", "course-btn"+(state.course?.id===course.id?" active":""),()=>{state.course=course;state.quiz=null;renderWorkspace();});
-    b.dataset.initial=course.code.slice(0,2).toUpperCase();b.append($("strong","",course.title),$("small","",course.code));list.append(b);}
+    const b=btn("", "course-btn"+(state.course?.id===course.id?" active":""),()=>openCourse(course));
+    b.append($("small","course-code",course.code),$("strong","",courseTitle(course),true));list.append(b);}
   if(!state.courses.length)list.append($("p","muted","No courses assigned."));
   sc.append(list);side.append(sc);layout.append(side,main);root.append(layout);
   if(!state.course){main.append($("div","card empty","Contact your administrator to access a course."));return;}
-  const hero=$("div","hero");hero.append($("div","eyebrow",state.course.code),$("h1","",state.course.title),$("p","","Your course-specific academic workspace"));
+  const hero=$("div","hero");hero.append($("div","eyebrow",state.course.code),$("h1","",courseTitle(state.course),true),$("p","muted","Your course-specific academic workspace"));
   main.append(hero);
   const tabs=$("nav","tabs");
   const names=state.user.role==="student"?["Ask assistant","Practice quiz","Materials"]:["Materials","Guidance","Exam reports"];
   if(!names.includes(state.tab))state.tab=names[0];
-  for(const t of names)tabs.append(btn(t,"tab"+(t===state.tab?" active":""),()=>{state.tab=t;renderWorkspace();}));
+  for(const label of names){const b=btn(label,"tab"+(label===state.tab?" active":""),()=>{state.tab=label;renderWorkspace();});if(label===state.tab)b.setAttribute("aria-current","page");tabs.append(b);}
   const content=$("div");main.append(tabs,content);
   if(state.tab==="Ask assistant")renderChat(content);
   if(state.tab==="Practice quiz")renderQuizzes(content);
@@ -95,31 +112,124 @@ function renderWorkspace(){
   if(state.tab==="Guidance")renderGuidance(content);
   if(state.tab==="Exam reports")renderReports(content);
 }
+function pageHeading(title,description){
+  const wrap=$("div","page-heading");wrap.append($("h1","",title),$("p","muted",description));return wrap;
+}
+function renderCourseDirectory(parent){
+  const title=pageHeading("My courses","Select a course to view its resources and activities.");
+  title.append($("span","count",String(state.courses.length)));
+  parent.append(title);
+  if(!state.courses.length){parent.append($("div","card empty","No courses assigned."));return;}
+  const grid=$("div","course-grid");
+  state.courses.forEach((course,i)=>{
+    const tile=$("article","course-tile");tile.dataset.color=String(i%4);
+    const header=$("div","course-tile-header"),code=$("span","course-code",course.code),mark=$("span","course-mark",course.code.match(/^[A-Z]+/i)?.[0]||"");mark.setAttribute("aria-hidden","true");header.append(code,mark);
+    const body=$("div","course-tile-body"),h=$("h2","",courseTitle(course),true),open=btn("Open course","course-open",()=>openCourse(course));
+    body.append(h,open);tile.append(header,body);grid.append(tile);
+  });
+  parent.append(grid);
+}
+function courseFilter(items){
+  const values=[...new Map(items.map(x=>[x.course_id,[x.course_id,localized(x,"course_title")]])).values()];
+  return selectField("Course",[["all","All courses"],...values]);
+}
+function displayDate(date,options={year:"numeric",month:"short",day:"numeric"}){
+  const value=String(date||"").slice(0,10);
+  const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if(!match)return String(date||"");
+  const d=new Date(Number(match[1]),Number(match[2])-1,Number(match[3]));
+  return d.toLocaleDateString(language()==="ar"?"ar-PS":"en-GB",options);
+}
+async function renderAnnouncements(parent){
+  parent.append(pageHeading("Course announcements","Updates from your enrolled or assigned courses."));
+  const card=$("section","card announcements"),list=$("div","notice-list");
+  card.append($("p","muted","Loading…"));parent.append(card);
+  try{
+    const items=await api("/api/announcements"),filter=courseFilter(items);
+    filter.wrap.className="filter";card.replaceChildren(filter.wrap,list);
+    const draw=()=>{
+      list.replaceChildren();
+      const visible=items.filter(n=>filter.input.value==="all"||String(n.course_id)===filter.input.value);
+      if(!visible.length){list.append($("p","empty","No announcements available."));return;}
+      for(const item of visible){
+        const notice=$("article","notice"),meta=$("div","row");
+        meta.append($("span","badge",item.course_code),$("time","muted small",displayDate(item.published_at)));
+        const title=$("h2","",localized(item,"title"),true),body=$("p","",localized(item,"body"),true);
+        body.dir="auto";notice.append(meta,title,body);list.append(notice);
+      }
+    };
+    filter.input.addEventListener("change",draw);draw();
+  }catch(error){showError(card,error);}
+}
+const eventTypes={assignment:"Assignment",quiz:"Quiz",lecture:"Lecture",other:"Other"};
+const dateKey=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+async function renderCalendar(parent){
+  parent.append(pageHeading("Course calendar","Upcoming activities, quizzes and coursework."));
+  const card=$("section","card calendar-card");parent.append(card);card.append($("p","muted","Loading…"));
+  try{
+    const events=await api("/api/calendar"),filter=courseFilter(events);filter.wrap.className="filter";
+    const toolbar=$("div","calendar-toolbar"),title=$("h2"),grid=$("div","calendar-grid"),agenda=$("div","calendar-agenda");
+    const prev=btn("‹","secondary calendar-arrow",()=>{state.month=new Date(state.month.getFullYear(),state.month.getMonth()-1,1);draw();});
+    const next=btn("›","secondary calendar-arrow",()=>{state.month=new Date(state.month.getFullYear(),state.month.getMonth()+1,1);draw();});
+    prev.setAttribute("aria-label",t("Previous month"));next.setAttribute("aria-label",t("Next month"));
+    const controls=$("div","row");controls.append(prev,btn("Today","secondary",()=>{const d=new Date();state.month=new Date(d.getFullYear(),d.getMonth(),1);draw();}),next);
+    toolbar.append(title,controls);card.replaceChildren(filter.wrap,toolbar,grid,agenda);
+    const draw=()=>{
+      const month=state.month,year=month.getFullYear(),m=month.getMonth();
+      title.textContent=month.toLocaleDateString(language()==="ar"?"ar-PS":"en-GB",{year:"numeric",month:"long"});
+      grid.replaceChildren();agenda.replaceChildren();
+      const visible=events.filter(e=>filter.input.value==="all"||String(e.course_id)===filter.input.value);
+      for(let i=0;i<7;i++){const weekday=new Date(2024,0,7+i).toLocaleDateString(language()==="ar"?"ar-PS":"en-GB",{weekday:"short"});grid.append($("div","calendar-day-label",weekday));}
+      for(let i=0;i<month.getDay();i++)grid.append($("div","calendar-cell blank"));
+      const num=new Date(year,m+1,0).getDate(),today=dateKey(new Date());
+      for(let i=1;i<=num;i++){
+        const key=dateKey(new Date(year,m,i)),cell=$("div","calendar-cell"+(key===today?" today":""));
+        cell.append($("span","day-number",String(i)));
+        for(const e of visible.filter(x=>x.date===key)){
+          const mark=$("div","calendar-event "+(eventTypes[e.kind]?e.kind:"other"),localized(e,"title"),true);mark.title=localized(e,"title");cell.append(mark);
+        }
+        grid.append(cell);
+      }
+      for(let j=(month.getDay()+num)%7;j>0&&j<7;j++)grid.append($("div","calendar-cell blank"));
+      const rows=visible.filter(e=>e.date.startsWith(dateKey(month).slice(0,7))).sort((a,b)=>a.date.localeCompare(b.date));
+      if(!rows.length){agenda.append($("p","empty","No events this month."));return;}
+      for(const e of rows){
+        const item=$("article","agenda-item"),meta=$("div","row"),body=$("div");
+        meta.append($("span","badge",e.course_code),$("span","badge event-badge "+(eventTypes[e.kind]?e.kind:"other"),eventTypes[e.kind]||"Other"));
+        body.append(meta,$("h3","",localized(e,"title"),true),$("p","muted",localized(e,"description"),true));
+        item.append($("time","agenda-date",displayDate(e.date,{month:"short",day:"numeric"})),body);agenda.append(item);
+      }
+    };
+    filter.input.addEventListener("change",draw);draw();
+  }catch(error){showError(card,error);}
+}
 function readableAnswer(text){
   // Present emphasis as text nodes, not arbitrary HTML from an external response.
   const body=$("div","answer"),parts=String(text).split(/(\*\*[^*\n]+\*\*)/g);
+  body.dir="auto";
   for(const part of parts){
-    if(/^\*\*[^*\n]+\*\*$/.test(part))body.append($("strong","",part.slice(2,-2)));
+    if(/^\*\*[^*\n]+\*\*$/.test(part))body.append($("strong","",part.slice(2,-2),true));
     else body.append(document.createTextNode(part));
   }
   return body;
 }
 function messageCard(m){
   const box=$("article","message"),kind=m.engine==="external-model"?"ai":m.engine==="policy"?"policy":"retrieval";
-  box.append($("div","question",m.question),$("span","badge badge--"+kind,m.engine==="external-model"?"AI response":m.engine==="policy"?"Assignment guidance":"Source retrieval"),readableAnswer(m.answer));
-  if(m.sources.length)box.append($("div","sources","Sources: "+m.sources.join(" · ")));return box;
+  const question=$("div","question",m.question,true);question.dir="auto";
+  box.append(question,$("span","badge badge--"+kind,m.engine==="external-model"?"AI response":m.engine==="policy"?"Assignment guidance":"Source retrieval"),readableAnswer(m.answer));
+  if(m.sources.length)box.append($("div","sources",t("Sources: ")+m.sources.join(" · ")));return box;
 }
 async function renderChat(parent){
   const card=$("div","card chat-card");heading(card,"Ask your course assistant","Responses use approved course materials. Do not include personal details; requests may be processed by an external AI service. Assignment help is limited to guidance.");
   const history=$("div","history"),form=$("form","chat-form"),mode=selectField("Request type",[["explain","Explain a concept"],["summary","Summarize material"],["assignment","Clarify assignment"]]),q=labeled("Your question","textarea"),status=$("div"),go=$("button","primary","Send request");
-  go.type="submit";q.input.placeholder="What would you like to understand?";form.append(mode.wrap,q.wrap,go,status);card.append(history,form);parent.append(card);
+  go.type="submit";q.input.placeholder=t("What would you like to understand?");form.append(mode.wrap,q.wrap,go,status);card.append(history,form);parent.append(card);
   const courseId=state.course.id,path="/api/courses/"+courseId+"/messages";
   history.append($("p","muted","Loading conversation…"));
   try{const data=await api(path);history.replaceChildren();if(!data.length)history.append($("p","muted","Start a conversation when you're ready."));else data.forEach(m=>history.append(messageCard(m)));history.scrollTop=history.scrollHeight;}
   catch(e){showError(history,e);}
-  form.addEventListener("submit",async e=>{e.preventDefault();go.disabled=true;go.textContent="Finding relevant material…";status.replaceChildren();
+  form.addEventListener("submit",async e=>{e.preventDefault();go.disabled=true;go.textContent=t("Finding relevant material…");status.replaceChildren();
     try{const m=await api(path,"POST",{mode:mode.input.value,question:q.input.value});if(history.querySelector(".muted"))history.replaceChildren();history.append(messageCard(m));history.scrollTop=history.scrollHeight;q.input.value="";}
-    catch(err){showError(status,err);}finally{go.disabled=false;go.textContent="Send request";}});
+    catch(err){showError(status,err);}finally{go.disabled=false;go.textContent=t("Send request");}});
 }
 function materialForm(parent, item, reload){
   const card=$("div","card"),form=$("form"),title=labeled("Resource title","text",item?.title||""),kind=selectField("Type",[["lecture","Lecture material"],["syllabus","Syllabus"],["assignment","Assignment instructions"]],item?.kind||"lecture"),content=labeled("Source text","textarea",item?.content||"",!!item),approved=selectField("Availability",[["true","Approved for students"],["false","Draft"]],String(item?.approved??true)),file=labeled("Or upload a text-based PDF","file","",false),status=$("div"),submit=$("button","primary",item?"Save changes":"Add material");
@@ -146,11 +256,11 @@ async function renderMaterials(parent){
     const materials=await api(path);
     if(!materials.length)list.append($("div","empty","No resources available."));
     for(const m of materials){
-      const box=$("article","material"),row=$("div","row between");const name=$("div");name.append($("h3","",m.title),$("span","badge"+(m.approved?"":" warn"),m.kind+" · "+(m.approved?"Approved":"Draft")));row.append(name);box.append(row);
+      const box=$("article","material"),row=$("div","row between");const name=$("div");name.append($("h3","",m.title,true),$("span","badge"+(m.approved?"":" warn"),t({lecture:"Lecture material",syllabus:"Syllabus",assignment:"Assignment instructions"}[m.kind]||m.kind)+" · "+t(m.approved?"Approved":"Draft")));row.append(name);box.append(row);
       if(state.user.role==="instructor"){
-        box.append($("p","muted",m.content.slice(0,200)+(m.content.length>200?"…":"")));
+        box.append($("p","muted",m.content.slice(0,200)+(m.content.length>200?"…":""),true));
         row.append(btn("Edit","secondary",()=>{parent.replaceChildren();materialForm(parent,m,renderWorkspace);parent.append(btn("Cancel","secondary",renderWorkspace));}),
-          btn("Delete","danger",async()=>{if(confirm("Delete this resource?")){try{await api(path+"/"+m.id,"DELETE");renderWorkspace();}catch(e){showError(box,e);}}}));}
+          btn("Delete","danger",async()=>{if(confirm(t("Delete this resource?"))){try{await api(path+"/"+m.id,"DELETE");renderWorkspace();}catch(e){showError(box,e);}}}));}
       list.append(box);}
     if(state.user.role==="instructor")materialForm(parent,null,renderWorkspace);
   }catch(e){showError(list,e);}
@@ -163,14 +273,14 @@ function renderGuidance(parent){
 }
 function showQuiz(parent,quiz,readonly=false){
   const card=$("div","card");
-  heading(card,quiz.submitted?"Practice result":"Practice quiz",quiz.topic);
+  heading(card,quiz.submitted?"Practice result":"Practice quiz");card.append($("p","muted",quiz.topic,true));
   if(quiz.submitted)card.append($("h1","",quiz.score+" / "+quiz.questions.length));
   const form=$("form"),status=$("div");
   quiz.questions.forEach((q,i)=>{
     const group=$("div","quizq");group.append($("h3","",String(i+1)+". "+q.prompt));
     q.options.forEach((op,j)=>{
       const label=$("label","option"+(quiz.submitted&&j===q.correct_index?" correct":quiz.submitted&&j===q.selected_index?" wrong":"")),r=$("input");r.type="radio";r.name="q"+i;r.value=j;r.required=true;r.disabled=quiz.submitted||readonly;if(quiz.submitted)r.checked=q.selected_index===j;label.append(r,document.createTextNode(op));group.append(label);});
-    if(quiz.submitted)group.append($("p","muted","Explanation: "+q.explanation),$("p","small muted","Source: "+q.source_title));form.append(group);
+    if(quiz.submitted)group.append($("p","muted",t("Explanation: ")+q.explanation),$("p","small muted",t("Source: ")+q.source_title));form.append(group);
   });
   if(!quiz.submitted&&!readonly){const submit=$("button","primary","Submit answers");submit.type="submit";form.append(submit,status);
     form.addEventListener("submit",async e=>{e.preventDefault();const answers=quiz.questions.map((_,i)=>Number(form.querySelector("input[name=q"+i+"]:checked").value));submit.disabled=true;
@@ -180,16 +290,16 @@ function showQuiz(parent,quiz,readonly=false){
 async function renderQuizzes(parent){
   if(state.quiz){showQuiz(parent,state.quiz);return;}
   const card=$("div","card"),form=$("form"),topic=labeled("Topic","text"),status=$("div"),go=$("button","primary","Generate practice quiz");
-  heading(card,"Practice your course","Choose a topic to generate multiple-choice questions from approved materials.");go.type="submit";topic.input.placeholder="e.g. software design patterns";form.append(topic.wrap,go,status);card.append(form);parent.append(card);
+  heading(card,"Practice your course","Choose a topic to generate multiple-choice questions from approved materials.");go.type="submit";topic.input.placeholder=t("e.g. software design patterns");form.append(topic.wrap,go,status);card.append(form);parent.append(card);
   const path="/api/courses/"+state.course.id+"/quizzes";
-  form.addEventListener("submit",async e=>{e.preventDefault();go.disabled=true;go.textContent="Preparing questions…";try{state.quiz=await api(path,"POST",{topic:topic.input.value});parent.replaceChildren();showQuiz(parent,state.quiz);}catch(err){showError(status,err);}finally{go.disabled=false;go.textContent="Generate practice quiz";}});
+  form.addEventListener("submit",async e=>{e.preventDefault();go.disabled=true;go.textContent=t("Preparing questions…");try{state.quiz=await api(path,"POST",{topic:topic.input.value});parent.replaceChildren();showQuiz(parent,state.quiz);}catch(err){showError(status,err);}finally{go.disabled=false;go.textContent=t("Generate practice quiz");}});
   const history=$("div","card");heading(history,"Previous quizzes");parent.append(history);
-  try{const items=await api(path);if(!items.length)history.append($("p","muted","No quizzes yet."));for(const quiz of items){const row=$("div","material row between");row.append($("strong","",quiz.topic),btn(quiz.submitted?"View result "+quiz.score+"/"+quiz.questions.length:"Resume","secondary",()=>{state.quiz=quiz;renderWorkspace();}));history.append(row);}}
+  try{const items=await api(path);if(!items.length)history.append($("p","muted","No quizzes yet."));for(const quiz of items){const row=$("div","material row between");row.append($("strong","",quiz.topic,true),btn(quiz.submitted?t("View result ")+quiz.score+"/"+quiz.questions.length:"Resume","secondary",()=>{state.quiz=quiz;renderWorkspace();}));history.append(row);}}
   catch(e){showError(history,e);}
 }
 async function renderReports(parent){
   const card=$("div","card");heading(card,"Student exam reports","Only submitted quizzes for this course are displayed.");parent.append(card);
-  try{const reports=await api("/api/courses/"+state.course.id+"/reports");if(!reports.length)card.append($("div","empty","No submitted quizzes yet."));for(const report of reports){const row=$("div","material row between");row.append($("strong","",report.student_name+" — "+report.topic),btn("View "+report.score+"/"+report.questions.length,"secondary",()=>{parent.replaceChildren();showQuiz(parent,report,true);parent.append(btn("Back","secondary",renderWorkspace));}));card.append(row);}}
+  try{const reports=await api("/api/courses/"+state.course.id+"/reports");if(!reports.length)card.append($("div","empty","No submitted quizzes yet."));for(const report of reports){const row=$("div","material row between");row.append($("strong","",report.student_name+" — "+report.topic),btn(t("View ")+report.score+"/"+report.questions.length,"secondary",()=>{parent.replaceChildren();showQuiz(parent,report,true);parent.append(btn("Back","secondary",renderWorkspace));}));card.append(row);}}
   catch(e){showError(card,e);}
 }
 function simpleForm(card, title, fields, buttonText, action){
@@ -197,22 +307,42 @@ function simpleForm(card, title, fields, buttonText, action){
   form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;try{await action();await loadDashboard();}catch(err){showError(status,err);}finally{submit.disabled=false;}});
 }
 async function renderAdmin(){
-  root.replaceChildren();const hero=$("div","hero");hero.append($("div","eyebrow","Administration"),$("h1","","Manage academic access"),$("p","","Create accounts and courses, assign teachers, and enroll students."));root.append(hero);
+  root.replaceChildren(pageNav());const hero=$("div","hero");hero.append($("div","eyebrow","Administration"),$("h1","","Manage academic access"),$("p","","Create accounts and courses, assign teachers, and enroll students."));root.append(hero);
   try{
     const users=await api("/api/admin/users"),u=$("div","card"),c=$("div","card"),en=$("div","card"),list=$("div","card");
     const name=labeled("Full name","text"),email=labeled("Email","email"),pw=labeled("Password (10+ characters)","password"),role=selectField("Role",[["student","Student"],["instructor","Instructor"],["admin","Administrator"]]);
     simpleForm(u,"Create account",[name,email,pw,role],"Create account",()=>api("/api/admin/users","POST",{name:name.input.value,email:email.input.value,password:pw.input.value,role:role.input.value}));
     const code=labeled("Course code","text"),title=labeled("Course title","text"),teacher=selectField("Instructor",users.filter(x=>x.role==="instructor").map(x=>[x.id,x.name]));
     simpleForm(c,"Create course",[code,title,teacher],"Create course",()=>api("/api/admin/courses","POST",{code:code.input.value,title:title.input.value,instructor_id:Number(teacher.input.value)}));
-    const course=selectField("Course",state.courses.map(x=>[x.id,x.title])),student=selectField("Student",users.filter(x=>x.role==="student").map(x=>[x.id,x.name]));
+    const course=selectField("Course",state.courses.map(x=>[x.id,courseTitle(x)])),student=selectField("Student",users.filter(x=>x.role==="student").map(x=>[x.id,x.name]));
     simpleForm(en,"Enroll student",[course,student],"Enroll student",()=>api("/api/admin/courses/"+course.input.value+"/enrollments","POST",{student_id:Number(student.input.value)}));
     heading(list,"Accounts and courses");
-    for(const person of users){const r=$("div","material row between");r.append($("strong","",person.name),$("span","badge",roleLabel[person.role]));list.append(r);}
-    for(const course of state.courses){const r=$("div","material row between");r.append($("strong","",course.title),$("span","badge",course.code));list.append(r);}
+    for(const person of users){const r=$("div","material row between");r.append($("strong","",person.name,true),$("span","badge",roleLabel[person.role]));list.append(r);}
+    for(const course of state.courses){const r=$("div","material row between");r.append($("strong","",courseTitle(course),true),$("span","badge",course.code));list.append(r);}
     root.append(u,c,en,list);
   }catch(e){showError(root,e);}
 }
+const themeKey="eclass-theme";
+function applyPreferences(){
+  const lang=language(),preference=localStorage.getItem(themeKey)||"system";
+  document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+  document.documentElement.dataset.theme=preference==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):preference;
+  document.title=t("eClass AI — academic workspace");
+  document.getElementById("brand-subtitle").textContent=t("Academic workspace");
+  document.getElementById("footer").textContent=t("eClass AI · Software Engineering Laboratory · PPU");
+}
+function renderPreferences(){
+  const prefs=document.getElementById("preferences");prefs.replaceChildren();
+  const lang=selectField("Language",[["en","English"],["ar","العربية"]],language());
+  const theme=selectField("Theme",[["system","System"],["light","Light"],["dark","Dark"]],localStorage.getItem(themeKey)||"system");
+  lang.input.addEventListener("change",()=>{localStorage.setItem("eclass-language",lang.input.value);applyPreferences();renderPreferences();renderAccount();
+    if(!state.user)renderLogin();else renderWorkspace();});
+  theme.input.addEventListener("change",()=>{localStorage.setItem(themeKey,theme.input.value);applyPreferences();});
+  prefs.append(lang.wrap,theme.wrap);
+}
 async function start(){
+  applyPreferences();renderPreferences();
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyPreferences);
   if(state.token){try{state.user=await api("/api/auth/me");await loadDashboard();return;}catch(e){logoutLocal();}}
   renderLogin();
 }

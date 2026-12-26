@@ -1,7 +1,11 @@
 import os
+from datetime import timedelta
+
 from sqlalchemy import select
+
 from app.db import SessionLocal, migrate
-from app.models import Course, Enrollment, Material, User
+from app.demo_catalog import SAMPLE_COURSES, SE_CAMPUS
+from app.models import Announcement, CalendarEvent, Course, Enrollment, Material, User, now
 from app.security import hash_password
 
 DEMO_TEXT = """Software engineering is the systematic application of engineering principles to software development. Requirements describe the behavior and constraints of a system. Functional requirements describe what a system does. Non-functional requirements describe quality attributes and operational constraints. A use case documents interactions between an actor and a system. An entity relationship diagram represents data entities and their relationships. Unit testing checks individual units in isolation. Integration testing verifies interactions among components. The Repository pattern encapsulates persistence operations behind an abstraction. The Adapter pattern converts one interface into another expected by a client. Role-based access control authorizes operations according to a user's assigned role. Continuous integration automatically builds and tests code changes. A pull request allows teammates to review proposed changes before merging."""
@@ -9,8 +13,61 @@ DEMO_TEXT = """Software engineering is the systematic application of engineering
 ASSIGNMENT_TEXT = "Assignment instructions: Design a small course management system. Submit a use case diagram showing actors and system boundary, a numbered list of functional requirements, and an explanation of two design decisions. Each student must prepare their own diagrams and explanations."
 
 
+def _demo_user(db, email, name, role, password):
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        user = User(name=name, email=email, role=role, password_hash=hash_password(password))
+        db.add(user)
+        db.flush()
+    # Do not modify existing credentials or grant demo access to a misconfigured account.
+    return user if user.role == role else None
+
+
+def _demo_course(db, student, teacher, sample):
+    course = db.scalar(select(Course).where(Course.code == sample["code"]))
+    if course is not None:
+        # A course code may already be in use. Never modify someone else's course.
+        if course.instructor_id != teacher.id or course.title != sample["title"]:
+            return
+    else:
+        course = Course(
+            code=sample["code"], title=sample["title"], instructor_id=teacher.id,
+            guidance="Use examples for understanding. Clarify assignment requirements without completing assessed work.",
+        )
+        db.add(course)
+        db.flush()
+        db.add(Enrollment(student_id=student.id, course_id=course.id))
+        if sample["code"] == "SE101":
+            materials = (("Sample SE fundamentals", "lecture", DEMO_TEXT),
+                         ("Sample assignment instructions", "assignment", ASSIGNMENT_TEXT))
+        else:
+            materials = ((sample["lecture_title"], "lecture", sample["lecture"]),
+                         (sample["assignment_title"], "assignment", sample["assignment"]))
+        db.add_all(
+            Material(course_id=course.id, title=title, kind=kind, content=content, approved=True)
+            for title, kind, content in materials
+        )
+
+    # Existing course enrollments, materials, guidance and grades remain unchanged.
+    if not db.scalar(select(Announcement).where(
+        Announcement.course_id == course.id, Announcement.title == sample["notice_title"]
+    )):
+        db.add(Announcement(
+            course_id=course.id, title=sample["notice_title"], title_ar=sample["notice_title_ar"],
+            body=sample["notice_body"], body_ar=sample["notice_body_ar"],
+        ))
+    if not db.scalar(select(CalendarEvent).where(
+        CalendarEvent.course_id == course.id, CalendarEvent.title == sample["event_title"]
+    )):
+        db.add(CalendarEvent(
+            course_id=course.id, title=sample["event_title"], title_ar=sample["event_title_ar"],
+            description=sample["event_description"], description_ar=sample["event_description_ar"],
+            date=now().date() + timedelta(days=sample["event_offset"]), kind=sample["event_kind"],
+        ))
+
+
 def seed_demo():
-    # Explicitly opt in. Never seed known passwords on an internet-facing deployment.
+    # Explicit opt-in; use the configured production password for newly created demo accounts.
     demo = os.environ.get("DEMO_MODE") == "1"
     password = os.getenv("DEMO_PASSWORD") or ("LocalDemo!2026" if demo and os.getenv("APP_ENV") != "production" else None)
     admin_password = os.getenv("ADMIN_PASSWORD")
@@ -23,21 +80,12 @@ def seed_demo():
             db.commit()
         if not demo or not password:
             return
-        if db.scalar(select(User).where(User.email == "student@example.test")):
+        student = _demo_user(db, "student@example.test", "Demo Student", "student", password)
+        teacher = _demo_user(db, "instructor@example.test", "Demo Instructor", "instructor", password)
+        if student is None or teacher is None:
             return
-        student = User(name="Demo Student", email="student@example.test", role="student", password_hash=hash_password(password))
-        teacher = User(name="Demo Instructor", email="instructor@example.test", role="instructor", password_hash=hash_password(password))
-        db.add_all([student, teacher])
-        db.flush()
-        course = Course(code="SE101", title="Software Engineering", instructor_id=teacher.id,
-                        guidance="Use examples for understanding. Clarify assignment requirements without completing assessed work.")
-        db.add(course)
-        db.flush()
-        db.add(Enrollment(student_id=student.id, course_id=course.id))
-        db.add_all([
-            Material(course_id=course.id, title="Sample SE fundamentals", kind="lecture", content=DEMO_TEXT, approved=True),
-            Material(course_id=course.id, title="Sample assignment instructions", kind="assignment", content=ASSIGNMENT_TEXT, approved=True),
-        ])
+        for sample in (SE_CAMPUS, *SAMPLE_COURSES):
+            _demo_course(db, student, teacher, sample)
         db.commit()
 
 

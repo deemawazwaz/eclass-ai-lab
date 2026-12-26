@@ -177,6 +177,8 @@ def test_frontend_assets_and_api_documentation(system):
 
     for asset, media_type in (
         ("/static/app.js", "javascript"),
+        ("/static/translations.js", "javascript"),
+        ("/static/fonts.css", "text/css"),
         ("/static/style.css", "text/css"),
     ):
         assert asset in home.text
@@ -184,6 +186,14 @@ def test_frontend_assets_and_api_documentation(system):
         assert response.status_code == 200
         assert media_type in response.headers["content-type"]
         assert response.content
+
+    font_css = client.get("/static/fonts.css").text
+    for filename in ("plex-latin-400-700.woff2", "plex-arabic-400.woff2",
+                     "plex-arabic-600.woff2", "plex-arabic-700.woff2"):
+        assert filename in font_css
+        response = client.get(f"/static/fonts/{filename}")
+        assert response.status_code == 200
+        assert response.content.startswith(b"wOF2")
 
     docs = client.get("/docs")
     assert docs.status_code == 200
