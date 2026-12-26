@@ -180,6 +180,7 @@ def test_frontend_assets_and_api_documentation(system):
         ("/static/translations.js", "javascript"),
         ("/static/fonts.css", "text/css"),
         ("/static/style.css", "text/css"),
+        ("/static/logo.svg", "image/svg+xml"),
     ):
         assert asset in home.text
         response = client.get(asset)
