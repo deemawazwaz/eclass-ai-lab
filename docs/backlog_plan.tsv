@@ -1,0 +1,14 @@
+Backlog ID	Summary	Requirements	Proposed Owner	Proposed Points	Proposed Sprint	Acceptance Criteria
+B01	Authenticate and authorize users	FR01, FR02	Backend owner	5	Sprint 1	Given seeded users, login produces an expiring session; forbidden requests return 401/403.
+B02	Manage accounts and course enrollment	FR03	Backend owner	5	Sprint 1	Given an administrator, create an account and course then enroll a student; duplicate enrollment returns 409.
+B03	Manage approved learning resources	FR04, FR05	Backend owner	8	Sprint 1	Given an instructor on their course, CRUD resources, upload a text PDF and mark draft; students see approved sources only.
+B04	Configure instructor guidance	FR06	Frontend owner	3	Sprint 1	Given instructor access, save guidance and show updated text on reload.
+B05	Retrieve sources and answer course requests	FR07, FR08	Backend owner	8	Sprint 2	Given relevant approved sources, display an answer with source titles; if no sources state insufficiency.
+B06	Enforce assignment guidance and chat isolation	FR09, FR10	Frontend owner	5	Sprint 2	Given a direct solution request, refuse; student history remains scoped to their course and identity.
+B07	Generate and submit practice quiz	FR11, FR12	Frontend owner	8	Sprint 2	Given suitable material, create MCQs without exposing answers; submission persists score and feedback.
+B08	View instructor practice reports	FR13	Frontend owner	3	Sprint 2	Given a submitted quiz, the assigned instructor can inspect its report; other roles cannot.
+B09	Connect dynamic UI and verify browser usability	FR01-FR13	Frontend owner	5	Sprint 2	Given valid role access, dynamic requests persist data and report loading/errors; manually verify desktop/mobile.
+B10	Run automated quality checks and extend tests	NFR01-NFR05	DevOps owner	5	Sprint 3	Run and record unit and integration tests; inspect role boundaries and source retrieval.
+B11	Containerize local stack and production image	NFR06	DevOps owner	5	Sprint 3	Build multi-stage image; start app and PostgreSQL using Compose and confirm /health.
+B12	Configure CI/CD, cloud and API documentation	NFR07	DevOps owner	8	Sprint 3	Run CI on PR; deploy after merge, check actual HTTPS URL and Swagger.
+B13	Prepare consolidated report and defense evidence	All	Team	3	Sprint 3	Link validated architecture, requirements, tests, Jira, PR, CI, live URL; verify 30-page limit.

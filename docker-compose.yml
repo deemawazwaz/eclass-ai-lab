@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: eclass
+      POSTGRES_USER: eclass
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eclass"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://eclass:${POSTGRES_PASSWORD:-local_dev_only}@db:5432/eclass
+      DEMO_MODE: ${DEMO_MODE:-1}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-LocalDemo!2026}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      APP_ENV: development
+volumes:
+  pg_data:

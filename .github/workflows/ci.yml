@@ -1,0 +1,51 @@
+name: Test and deploy
+on:
+  push:
+    branches: [main, bootstrap/lab-prototype]
+  pull_request:
+    branches: [main, bootstrap/lab-prototype]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Lint backend and validate frontend JavaScript
+        run: |
+          ruff check app tests
+          node --check app/static/app.js
+      - name: Unit and integration tests
+        run: python -m pytest -q
+      - name: Build production image
+        run: docker build -t eclass-ai-lab .
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Railway CLI
+        run: npm install -g @railway/cli
+
+      - name: Deploy to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE_ID: ${{ secrets.RAILWAY_SERVICE_ID }}
+        run: railway up --service "$RAILWAY_SERVICE_ID" --ci

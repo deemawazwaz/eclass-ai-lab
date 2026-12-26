@@ -1,0 +1,18 @@
+digraph G {
+graph [rankdir=TB,bgcolor="white",pad=".2",nodesep=.35,ranksep=.55,dpi=190];
+node [shape=record,style=filled,fillcolor="#eef5f4",color="#447b74",fontname="DejaVu Sans",fontsize=12];
+edge [fontname="DejaVu Sans",fontsize=10,color="#456470"];
+Repo [label="{CourseRepository|db: Session\l|accessible(user)\lget(id)\lcan_access(user,course)\lmaterials(course_id, approved)\lsave(entity) / delete(entity)\l}"];
+Adapter [label="{GeminiAdapter|key / model\l|generate(prompt,json_output)\l}"];
+Passage [label="{Passage|title: str\ltext: str\lkind: str\l}"];
+User [label="{User|id / email / name\lrole / password_hash\l}"];
+Course [label="{Course|id / title / code\linstructor_id / guidance\l}"];
+Material [label="{Material|id / course_id\ltitle / content / kind / approved\l}"];
+Quiz [label="{Quiz|id / student_id / course_id\ltopic / submitted / score\l}"];
+Question [label="{QuizQuestion|quiz_id / position\lprompt / options_json\lcorrect_index / selected_index\l}"];
+Message [label="{Message|student_id / course_id\lquestion / answer / sources / engine\l}"];
+Logic [shape=box,label="assistant.py functions\nretrieve() / answer_question()\nmake_quiz() / score_questions()"];
+Repo->Course [style=dashed,label="reads/writes"];Repo->Material [style=dashed];Logic->Adapter [style=dashed,label="uses"];Logic->Passage [style=dashed];Logic->Material [style=dashed];
+User->Course [dir=none,label="instructs"];Course->Material [dir=none,label="contains"];User->Message [dir=none,label="owns"];Course->Message [dir=none];Course->Quiz [dir=none];Quiz->Question [dir=none,label="contains"];
+{rank=same;Repo;Logic};{rank=same;Material;Message;Quiz};
+}

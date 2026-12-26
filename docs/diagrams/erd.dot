@@ -1,0 +1,17 @@
+digraph G {
+graph [rankdir=TB,bgcolor="white",pad=".18",nodesep=.6,ranksep=.85,dpi=180];
+node [shape=record,style=filled,fillcolor="#eef5f4",color="#447b74",fontname="DejaVu Sans",fontsize=11];
+edge [fontname="DejaVu Sans",fontsize=10,dir=none,color="#456470"];
+User [label="{USERS|PK id\lname\lemail UNIQUE\lpassword_hash\lrole\l}"];
+Session [label="{LOGIN_SESSIONS|PK digest\lFK user_id\lexpires_at\l}"];
+Course [label="{COURSES|PK id\lcode UNIQUE\ltitle\lFK instructor_id\lguidance\l}"];
+Enrollment [label="{ENROLLMENTS|PK, FK student_id\lPK, FK course_id\l}"];
+Material [label="{MATERIALS|PK id\lFK course_id\ltitle / kind\lcontent / approved\l}"];
+Message [label="{MESSAGES|PK id\lFK course_id\lFK student_id\lmode / question / answer\lsources / engine / created_at\l}"];
+Quiz [label="{QUIZZES|PK id\lFK course_id\lFK student_id\ltopic / submitted / score\lcreated_at\l}"];
+Question [label="{QUIZ_QUESTIONS|PK id\lFK quiz_id\lposition (unique per quiz)\lprompt / options_json\lcorrect_index / selected_index\lexplanation / source_title\l}"];
+User->Session [label="1:N"]; User->Course [label="1:N (instructor)"]; User->Enrollment [label="1:N"]; Course->Enrollment [label="1:N"];
+Course->Material [label="1:N"]; Course->Message [label="1:N"]; User->Message [label="1:N (student)"];
+Course->Quiz [label="1:N"]; User->Quiz [label="1:N (student)"]; Quiz->Question [label="1:1..N"];
+{rank=same;Material;Message;Quiz}
+}

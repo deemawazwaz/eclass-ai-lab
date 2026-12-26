@@ -1,0 +1,66 @@
+﻿Summary,Issue Type,Description,Story point estimate,Labels
+B01 Authenticate and authorize users,Story,"Requirements: FR01, FR02
+Proposed owner: Backend owner
+Proposed sprint: Sprint 1
+Acceptance criteria: Given seeded users, login produces an expiring session; forbidden requests return 401/403.
+Estimate and assignment require actual team confirmation.",5,lab-b01
+B02 Manage accounts and course enrollment,Story,"Requirements: FR03
+Proposed owner: Backend owner
+Proposed sprint: Sprint 1
+Acceptance criteria: Given an administrator, create an account and course then enroll a student; duplicate enrollment returns 409.
+Estimate and assignment require actual team confirmation.",5,lab-b02
+B03 Manage approved learning resources,Story,"Requirements: FR04, FR05
+Proposed owner: Backend owner
+Proposed sprint: Sprint 1
+Acceptance criteria: Given an instructor on their course, CRUD resources, upload a text PDF and mark draft; students see approved sources only.
+Estimate and assignment require actual team confirmation.",8,lab-b03
+B04 Configure instructor guidance,Story,"Requirements: FR06
+Proposed owner: Frontend owner
+Proposed sprint: Sprint 1
+Acceptance criteria: Given instructor access, save guidance and show updated text on reload.
+Estimate and assignment require actual team confirmation.",3,lab-b04
+B05 Retrieve sources and answer course requests,Story,"Requirements: FR07, FR08
+Proposed owner: Backend owner
+Proposed sprint: Sprint 2
+Acceptance criteria: Given relevant approved sources, display an answer with source titles; if no sources state insufficiency.
+Estimate and assignment require actual team confirmation.",8,lab-b05
+B06 Enforce assignment guidance and chat isolation,Story,"Requirements: FR09, FR10
+Proposed owner: Frontend owner
+Proposed sprint: Sprint 2
+Acceptance criteria: Given a direct solution request, refuse; student history remains scoped to their course and identity.
+Estimate and assignment require actual team confirmation.",5,lab-b06
+B07 Generate and submit practice quiz,Story,"Requirements: FR11, FR12
+Proposed owner: Frontend owner
+Proposed sprint: Sprint 2
+Acceptance criteria: Given suitable material, create MCQs without exposing answers; submission persists score and feedback.
+Estimate and assignment require actual team confirmation.",8,lab-b07
+B08 View instructor practice reports,Story,"Requirements: FR13
+Proposed owner: Frontend owner
+Proposed sprint: Sprint 2
+Acceptance criteria: Given a submitted quiz, the assigned instructor can inspect its report; other roles cannot.
+Estimate and assignment require actual team confirmation.",3,lab-b08
+B09 Connect dynamic UI and verify browser usability,Story,"Requirements: FR01-FR13
+Proposed owner: Frontend owner
+Proposed sprint: Sprint 2
+Acceptance criteria: Given valid role access, dynamic requests persist data and report loading/errors; manually verify desktop/mobile.
+Estimate and assignment require actual team confirmation.",5,lab-b09
+B10 Run automated quality checks and extend tests,Story,"Requirements: NFR01-NFR05
+Proposed owner: DevOps owner
+Proposed sprint: Sprint 3
+Acceptance criteria: Run and record unit and integration tests; inspect role boundaries and source retrieval.
+Estimate and assignment require actual team confirmation.",5,lab-b10
+B11 Containerize local stack and production image,Story,"Requirements: NFR06
+Proposed owner: DevOps owner
+Proposed sprint: Sprint 3
+Acceptance criteria: Build multi-stage image; start app and PostgreSQL using Compose and confirm /health.
+Estimate and assignment require actual team confirmation.",5,lab-b11
+"B12 Configure CI/CD, cloud and API documentation",Story,"Requirements: NFR07
+Proposed owner: DevOps owner
+Proposed sprint: Sprint 3
+Acceptance criteria: Run CI on PR; deploy after merge, check actual HTTPS URL and Swagger.
+Estimate and assignment require actual team confirmation.",8,lab-b12
+B13 Prepare consolidated report and defense evidence,Story,"Requirements: All
+Proposed owner: Team
+Proposed sprint: Sprint 3
+Acceptance criteria: Link validated architecture, requirements, tests, Jira, PR, CI, live URL; verify 30-page limit.
+Estimate and assignment require actual team confirmation.",3,lab-b13
