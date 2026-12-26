@@ -125,7 +125,9 @@ function renderCourseDirectory(parent){
     const tile=$("article","course-tile");tile.dataset.color=String(i%4);
     const header=$("div","course-tile-header"),code=$("span","course-code",course.code),mark=$("span","course-mark",course.code.match(/^[A-Z]+/i)?.[0]||"");mark.setAttribute("aria-hidden","true");header.append(code,mark);
     const body=$("div","course-tile-body"),h=$("h2","",courseTitle(course),true),open=btn("Open course","course-open",()=>openCourse(course));
-    body.append(h,open);tile.append(header,body);grid.append(tile);
+    body.append(h,open);tile.append(header,body);
+    tile.addEventListener("click",event=>{if(!open.contains(event.target))openCourse(course);});
+    grid.append(tile);
   });
   parent.append(grid);
 }

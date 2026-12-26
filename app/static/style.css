@@ -138,7 +138,7 @@ textarea {min-height:115px;resize:vertical;}
 .login button {width:100%;}
 .login-note {margin:15px 0 0;font-size:12px;color:var(--muted);}
 .course-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;}
-.course-tile {position:relative;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;--cover:#4656b3;--cover-hover:#35429b;}
+.course-tile {position:relative;cursor:pointer;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;--cover:#4656b3;--cover-hover:#35429b;}
 .course-tile-header {min-height:112px;background:var(--cover);color:white;display:flex;align-items:flex-end;justify-content:space-between;padding:16px;position:relative;overflow:hidden;transition:background-color .2s ease;}
 .course-tile[data-color="1"] {--cover:#7754b4;--cover-hover:#60399e;}
 .course-tile[data-color="2"] {--cover:#385f9d;--cover-hover:#294b86;}
@@ -148,8 +148,7 @@ textarea {min-height:115px;resize:vertical;}
 .course-tile-body {padding:16px;display:flex;flex-direction:column;min-height:116px;justify-content:space-between;gap:9px;}
 .course-tile-body h2 {font-size:18px;}
 .course-open {width:100%;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line);border-radius:5px;min-height:36px;font-weight:600;text-align:start;padding:6px 10px;}
-/* Keep the native button accessible while making the whole card a click target. */
-.course-open::after {content:"";position:absolute;inset:0;z-index:2;border-radius:var(--radius);}
+/* The card is clickable, and the native button remains keyboard accessible. */
 .course-tile:focus-within {outline:2px solid var(--focus);outline-offset:3px;}
 .course-tile:focus-within .course-tile-header {background:var(--cover-hover);}
 .course-open {transition:background-color .2s ease,color .2s ease,border-color .2s ease;}
