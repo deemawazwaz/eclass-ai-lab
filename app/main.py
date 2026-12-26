@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 from sqlalchemy import select
