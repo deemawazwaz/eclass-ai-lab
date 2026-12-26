@@ -45,11 +45,18 @@ function logoutLocal(){state.token=null;state.user=null;state.course=null;state.
 function renderAccount(){
   account.replaceChildren();
   if(!state.user)return;
-  const name=$("div","account-name");name.append($("strong","",state.user.name),$("small","",roleLabel[state.user.role]));
+  const name=$("div","account-name");name.dataset.initial=state.user.name.slice(0,1).toUpperCase();name.append($("strong","",state.user.name),$("small","",roleLabel[state.user.role]));
   account.append(name,btn("Sign out","secondary",async()=>{try{await api("/api/auth/logout","POST");}finally{logoutLocal();renderLogin();}}));
 }
 function renderLogin(){
-  root.replaceChildren();const box=$("section","login"),card=$("div","card");
+  root.replaceChildren();const box=$("section","login"),story=$("section","login-story"),card=$("div","card");
+  const pitch=$("h2","","Study smarter. ");pitch.append($("span","","Learn with confidence."));
+  const points=$("div","login-points");
+  for(const [icon,title,detail] of [["✦","Ask & understand","Course-grounded academic support"],["✓","Practice & progress","Quizzes with instant feedback"],["↗","Learn from sources","Approved course materials"]]){
+    const item=$("div","login-point"),mark=$("span","point-icon",icon),copy=$("div");mark.setAttribute("aria-hidden","true");
+    copy.append($("strong","",title),$("small","",detail));item.append(mark,copy);points.append(item);
+  }
+  story.append($("div","eyebrow","Learning, reimagined"),pitch,$("p","","A focused academic workspace for your courses, questions and practice."),points);
   card.append($("div","eyebrow","PPU · Academic workspace"),$("h1","","Welcome back"),$("p","muted","Sign in to access your courses, resources, and learning support."));
   const email=labeled("Email","email"),pw=labeled("Password","password"),status=$("div"),form=$("form");
   const go=$("button","primary","Sign in");go.type="submit";
@@ -57,7 +64,7 @@ function renderLogin(){
   form.addEventListener("submit",async e=>{e.preventDefault();go.disabled=true;go.textContent="Signing in…";
     try{const data=await api("/api/auth/login","POST",{email:email.input.value,password:pw.input.value});state.token=data.token;state.user=data.user;sessionStorage.setItem("eclass-token",data.token);await loadDashboard();}
     catch(err){showError(status,err);}finally{go.disabled=false;go.textContent="Sign in";}});
-  card.append(form);box.append(card);root.append(box);
+  card.append(form,$("p","login-note","Use your assigned demonstration or course account."));box.append(story,card);root.append(box);
 }
 async function loadDashboard(){
   renderAccount();state.courses=await api("/api/courses");
@@ -71,7 +78,7 @@ function renderWorkspace(){
   sc.append($("div","eyebrow","My courses"));
   for(const course of state.courses){
     const b=btn("", "course-btn"+(state.course?.id===course.id?" active":""),()=>{state.course=course;state.quiz=null;renderWorkspace();});
-    b.append($("strong","",course.title),$("small","",course.code));list.append(b);}
+    b.dataset.initial=course.code.slice(0,2).toUpperCase();b.append($("strong","",course.title),$("small","",course.code));list.append(b);}
   if(!state.courses.length)list.append($("p","muted","No courses assigned."));
   sc.append(list);side.append(sc);layout.append(side,main);root.append(layout);
   if(!state.course){main.append($("div","card empty","Contact your administrator to access a course."));return;}
@@ -88,13 +95,23 @@ function renderWorkspace(){
   if(state.tab==="Guidance")renderGuidance(content);
   if(state.tab==="Exam reports")renderReports(content);
 }
+function readableAnswer(text){
+  // Present emphasis as text nodes, not arbitrary HTML from an external response.
+  const body=$("div","answer"),parts=String(text).split(/(\*\*[^*\n]+\*\*)/g);
+  for(const part of parts){
+    if(/^\*\*[^*\n]+\*\*$/.test(part))body.append($("strong","",part.slice(2,-2)));
+    else body.append(document.createTextNode(part));
+  }
+  return body;
+}
 function messageCard(m){
-  const box=$("article","message");box.append($("div","question",m.question),$("span","badge",m.engine==="external-model"?"AI response":m.engine==="policy"?"Assignment guidance":"Source retrieval"),$("div","answer",m.answer));
+  const box=$("article","message"),kind=m.engine==="external-model"?"ai":m.engine==="policy"?"policy":"retrieval";
+  box.append($("div","question",m.question),$("span","badge badge--"+kind,m.engine==="external-model"?"AI response":m.engine==="policy"?"Assignment guidance":"Source retrieval"),readableAnswer(m.answer));
   if(m.sources.length)box.append($("div","sources","Sources: "+m.sources.join(" · ")));return box;
 }
 async function renderChat(parent){
-  const card=$("div","card");heading(card,"Ask your course assistant","Responses use approved course materials. Do not include personal details; requests may be processed by an external AI service. Assignment help is limited to guidance.");
-  const history=$("div","history"),form=$("form"),mode=selectField("Request type",[["explain","Explain a concept"],["summary","Summarize material"],["assignment","Clarify assignment"]]),q=labeled("Your question","textarea"),status=$("div"),go=$("button","primary","Send request");
+  const card=$("div","card chat-card");heading(card,"Ask your course assistant","Responses use approved course materials. Do not include personal details; requests may be processed by an external AI service. Assignment help is limited to guidance.");
+  const history=$("div","history"),form=$("form","chat-form"),mode=selectField("Request type",[["explain","Explain a concept"],["summary","Summarize material"],["assignment","Clarify assignment"]]),q=labeled("Your question","textarea"),status=$("div"),go=$("button","primary","Send request");
   go.type="submit";q.input.placeholder="What would you like to understand?";form.append(mode.wrap,q.wrap,go,status);card.append(history,form);parent.append(card);
   const courseId=state.course.id,path="/api/courses/"+courseId+"/messages";
   history.append($("p","muted","Loading conversation…"));
