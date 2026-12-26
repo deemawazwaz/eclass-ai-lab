@@ -123,12 +123,13 @@ def _quiz_script(text):
         return "arabic"
     if latin > arabic:
         return "latin"
-    return None
+    return "mixed" if arabic else None
 
 
-def _consistent_quiz_options(options):
+def _consistent_quiz_options(prompt, options):
     # Numerical or symbolic answer choices are language-neutral.
-    return len({_quiz_script(option) for option in options} - {None}) <= 1
+    scripts = {_quiz_script(text) for text in (prompt, *options)} - {None}
+    return "mixed" not in scripts and len(scripts) <= 1
 
 
 def make_quiz(materials, topic, adapter=None, count=3):
@@ -149,7 +150,7 @@ def make_quiz(materials, topic, adapter=None, count=3):
         for q in result[:count]:
             if (isinstance(q["prompt"], str) and isinstance(q["explanation"], str)
                     and len(q["options"]) == 4 and all(isinstance(o, str) and o.strip() for o in q["options"])
-                    and len(set(q["options"])) == 4 and _consistent_quiz_options(q["options"])
+                    and len(set(q["options"])) == 4 and _consistent_quiz_options(q["prompt"], q["options"])
                     and type(q["correct_index"]) is int
                     and 0 <= q["correct_index"] < 4 and q["source_title"] in {p.title for p in passages}):
                 valid.append(q)
@@ -165,6 +166,8 @@ def make_quiz(materials, topic, adapter=None, count=3):
         for sentence in re.split(r"(?<=[.!?؟])\s+|\n+", p.text):
             sentence = sentence.strip()
             script = _quiz_script(sentence)
+            if script == "mixed":
+                continue
             candidates = [w for w in re.findall(r"\b[^\W\d_]{4,}\b", sentence)
                           if w.lower() not in STOP and _quiz_script(w) == script]
             if not 35 <= len(sentence) <= 220 or not candidates:
