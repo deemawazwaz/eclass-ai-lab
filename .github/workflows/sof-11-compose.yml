@@ -1,0 +1,50 @@
+name: SOF-11 Compose verification
+
+on:
+  push:
+    branches: [verify/SOF-11-compose]
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMPOSE_PROJECT_NAME: sof11
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and start web and PostgreSQL
+        run: |
+          docker compose version
+          docker compose config --quiet
+          docker compose up -d --build --wait --wait-timeout 120
+      - name: Verify service states, database connection and HTTP health
+        run: |
+          set -euo pipefail
+          url=http://127.0.0.1:8000/health
+          code=$(curl --silent --show-error --fail --retry 20 --retry-delay 2 --retry-all-errors --max-time 5 -o "$RUNNER_TEMP/health.json" -w '%{http_code}' "$url")
+          docker compose ps
+          test "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q db)")" = healthy
+          test "$(docker inspect -f '{{.State.Status}}' "$(docker compose ps -q web)")" = running
+          docker compose exec -T db pg_isready -U eclass -d eclass
+          docker compose exec -T web python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+          engine = create_engine(os.environ["DATABASE_URL"])
+          assert engine.url.host == "db"
+          with engine.connect() as conn:
+              assert conn.execute(text("SELECT current_database()")).scalar_one() == "eclass"
+              print("web -> db: PostgreSQL", conn.execute(text("SHOW server_version")).scalar_one())
+          PY
+          echo "GET $url -> HTTP $code"
+          test "$code" = 200
+          jq -e '.status == "ok"' "$RUNNER_TEMP/health.json" >/dev/null
+          cat "$RUNNER_TEMP/health.json"
+          echo
+      - name: Remove the test stack
+        if: always()
+        run: docker compose down --volumes
