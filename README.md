@@ -7,7 +7,7 @@
     <a href="https://eclass-ai-lab-production.up.railway.app/">Live demo</a> ·
     <a href="https://eclass-ai-lab-production.up.railway.app/docs">API documentation</a> ·
     <a href="https://eclassaisel.atlassian.net/jira/software/projects/SOF/summary">Jira project</a> ·
-    <a href="https://github.com/deemawazwaz/eclass-ai-lab/pull/1">Development PR</a>
+    <a href="https://github.com/deemawazwaz/eclass-ai-lab/pull/5">Final integration PR</a>
   </p>
 </div>
 
@@ -39,7 +39,7 @@ A separate administrator role is supported. Announcements and calendar events ar
 
 **[Open eClass AI](https://eclass-ai-lab-production.up.railway.app/)**
 
-The Railway-hosted preview runs with PostgreSQL and has been verified with the student and instructor demo accounts. The demo student is enrolled in five courses across three fictional instructors; the primary demo instructor teaches four courses, including two outside the student's enrollments.
+The Railway-hosted demonstration runs with PostgreSQL and has been verified with the student and instructor demo accounts. The demo student is enrolled in five courses across three fictional instructors; the primary demo instructor teaches four courses, including two outside the student's enrollments.
 
 Sample names, office hours, course materials, announcements and calendar entries are fictional demonstration data. Hosted account credentials are shared privately.
 
@@ -79,12 +79,12 @@ Further diagrams: [Use cases](docs/diagrams/use-case.png) · [Class diagram](doc
 
 **Prerequisites:** Python 3.12 recommended. Node.js is needed only for the JavaScript syntax check.
 
-Clone the repository and check out the current preview branch:
+Clone the repository and use the main branch:
 
 ~~~bash
 git clone https://github.com/deemawazwaz/eclass-ai-lab.git
 cd eclass-ai-lab
-git checkout bootstrap/lab-prototype
+git checkout main
 python -m venv .venv
 ~~~
 
@@ -141,19 +141,19 @@ node --check app/static/app.js
 python -m pytest -q
 ~~~
 
-The latest verified application revision has **22 passing automated tests**. Tests use isolated SQLite databases and an offline provider substitute. Separate hosted checks verified PostgreSQL, Gemini, both demo roles, Arabic/RTL, theme preferences, calendar navigation and quiz reporting.
+The latest verified application revision (`330b6c1`) has **25 passing automated tests** (one warning). Tests use isolated SQLite databases and an offline provider substitute, including Arabic diacritic retrieval and whitespace-only question validation. Separate hosted checks verified PostgreSQL, Gemini, both demo roles, Arabic/RTL, theme preferences, calendar navigation and quiz reporting.
 
-- [Verified CI run #12](https://github.com/deemawazwaz/eclass-ai-lab/actions/runs/51934228149)
+- [Final verified CI/CD run](https://github.com/deemawazwaz/eclass-ai-lab/actions/runs/51973022459) — lint, JavaScript, 25 tests, Docker image build and Railway deployment passed.
 - [Live health endpoint](https://eclass-ai-lab-production.up.railway.app/health)
 - [Live OpenAPI documentation](https://eclass-ai-lab-production.up.railway.app/docs)
 
-The hosted demo deploys from the preview branch. The final, peer-reviewed main-branch deployment workflow is still pending. The [deployment guide](docs/DEPLOYMENT.md) describes the original Render workflow; the live preview uses Railway.
+The GitHub Actions workflow tests both `main` and `bootstrap/lab-prototype`; successful pushes to `main` deploy through Railway CLI. The final application revision was successfully deployed on 26 December 2026, and `/health` returned `{"status":"ok"}`. The [deployment guide](docs/DEPLOYMENT.md) describes the original Render plan; the active deployment uses Railway.
 
 ## Project workflow
 
-The [Jira backlog](https://eclassaisel.atlassian.net/jira/software/projects/SOF/summary) tracks the laboratory's planned stories. The [delivery checklist](docs/DELIVERY_CHECKLIST.md) and [backlog CSV](docs/jira_backlog.csv) are supporting planning artifacts; their original status and test counts may differ from the latest verified preview.
+The [Jira list](https://eclassaisel.atlassian.net/jira/software/projects/SOF/list) showed all 13 stories Done on 26 December 2026, with 71 estimated story points allocated across three planned sprints. Completed-sprint velocity was not available. The [delivery checklist](docs/DELIVERY_CHECKLIST.md) and [backlog CSV](docs/jira_backlog.csv) are original planning artifacts; their status and test counts may differ from the final verification.
 
-This assistant-assisted bootstrap is available in [PR #1](https://github.com/deemawazwaz/eclass-ai-lab/pull/1). Individual team contributions and peer reviews are tracked separately through feature branches and pull requests. The main branch should be merged after genuine team review and deployment verification.
+The assistant-assisted bootstrap is recorded in [PR #1](https://github.com/deemawazwaz/eclass-ai-lab/pull/1). Reviewed changes include [Arabic retrieval (#3)](https://github.com/deemawazwaz/eclass-ai-lab/pull/3), [Railway CI/CD (#4)](https://github.com/deemawazwaz/eclass-ai-lab/pull/4), [main integration (#5)](https://github.com/deemawazwaz/eclass-ai-lab/pull/5), and [question validation import repair (#7)](https://github.com/deemawazwaz/eclass-ai-lab/pull/7). See the actual Git history and PR reviews for individual contributions.
 
 ---
 <div align="center">
