@@ -111,7 +111,8 @@ def test_quiz_and_report(system):
     generated = client.post(f"/api/courses/{cid}/quizzes", headers=student, json={"topic": "software engineering"})
     assert generated.status_code == 201, generated.text
     quiz = generated.json()
-    assert quiz["questions"]
+    assert len(quiz["questions"]) == 3
+    assert len({q["prompt"] for q in quiz["questions"]}) == 3
     assert "correct_index" not in quiz["questions"][0]
     answers = [0 for _ in quiz["questions"]]
     assert client.post(f"/api/quizzes/{quiz['id']}/submit", headers=other, json={"answers": answers}).status_code == 404

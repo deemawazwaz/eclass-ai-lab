@@ -23,7 +23,7 @@ The goal is to help students study from instructor-approved materials while givi
 | --- | --- |
 | Browse enrolled courses, read approved materials and open/download uploaded PDFs | View assigned courses |
 | Ask course-specific questions and revisit saved conversations | Manage approved learning material |
-| Review sources and take MCQ practice quizzes | View quiz performance reports |
+| Review sources and take three distinct English MCQ practice questions | View quiz performance reports |
 | See instructor office hours and location | Maintain course content |
 
 Both workspaces include:
@@ -41,7 +41,7 @@ A separate administrator role is supported. Announcements and calendar events ar
 
 The Railway-hosted demonstration runs with PostgreSQL and has been verified with the student and instructor demo accounts. The demo student is enrolled in five courses across three fictional instructors; the primary demo instructor teaches four courses, including two outside the student's enrollments.
 
-Students can open approved material text directly in the course. New PDF uploads also retain the original file for opening or downloading; older materials retain their previously extracted text only. The additive migration preserves existing data.
+Students can open approved material text directly in the course. New PDF uploads also retain the original file for opening or downloading; older materials retain their previously extracted text only. The additive migration preserves existing data. New quizzes use three different English questions with distinct source facts; when approved material is insufficient, the system asks for a broader topic or more sources instead of repeating questions. Previously saved quizzes are unchanged.
 
 Sample names, office hours, course materials, announcements and calendar entries are fictional demonstration data. Hosted account credentials are shared privately.
 
