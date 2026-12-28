@@ -338,6 +338,52 @@ function materialForm(parent, item, reload){
       reload();
     }catch(err){showError(status,err);}finally{submit.disabled=false;}});
 }
+async function downloadMaterialPdf(path, materialId, status, button, open=false){
+  const viewer=open?window.open("about:blank","_blank"):null;
+  if(viewer)viewer.opener=null;
+  if(open&&!viewer){showError(status,new Error("Allow pop-ups or download the PDF."));return;}
+  button.disabled=true;
+  status.replaceChildren();
+  try{
+    const response=await fetch(path+"/pdf",{headers:{Authorization:"Bearer "+state.token}});
+    if(!response.ok){
+      if(response.status===401 && state.user){logoutLocal();renderLogin();}
+      const error=await response.json().catch(()=>({}));
+      throw new Error(error.detail || "Request failed");
+    }
+    const blob=await response.blob(),url=URL.createObjectURL(blob),link=$("a");
+    if(viewer&&!viewer.closed){
+      viewer.location.replace(url);
+      setTimeout(()=>URL.revokeObjectURL(url),300000);
+    }else if(!open){
+      link.href=url;link.download="material-"+materialId+".pdf";
+      document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }else URL.revokeObjectURL(url);
+  }catch(error){if(viewer&&!viewer.closed)viewer.close();showError(status,error);}finally{button.disabled=false;}
+}
+function materialReader(box, path, materialId){
+  const reader=$("section","material-reader");
+  reader.hidden=true;
+  const toggle=btn("Open material","secondary",async()=>{
+    if(!reader.hidden){reader.hidden=true;reader.replaceChildren();toggle.textContent=t("Open material");toggle.setAttribute("aria-expanded","false");return;}
+    toggle.disabled=true;reader.hidden=false;reader.replaceChildren($("p","muted","Loading…"));
+    toggle.setAttribute("aria-expanded","true");toggle.textContent=t("Close material");
+    try{
+      const detail=await api(path);
+      const content=$("div","material-content",detail.content,true);content.dir="auto";
+      reader.replaceChildren(content);
+      if(detail.has_pdf){
+        const actions=$("div","row"),status=$("div"),download=btn("Download original PDF","secondary",()=>downloadMaterialPdf(path,materialId,status,download));
+        const open=btn("Open original PDF","secondary",()=>downloadMaterialPdf(path,materialId,status,open,true));
+        actions.append(open,download);reader.prepend(actions);reader.append(status);
+      }else reader.prepend($("p","muted","Text version"));
+    }catch(error){showError(reader,error);}finally{toggle.disabled=false;}
+  });
+  toggle.setAttribute("aria-expanded","false");
+  box.append(reader);
+  return toggle;
+}
 async function renderMaterials(parent){
   const courseId=state.course.id,path="/api/courses/"+courseId+"/materials",card=$("div","card");heading(card,"Course materials",state.user.role==="student"?"Approved resources used by the assistant.":"Manage your course's approved learning sources.");parent.append(card);
   const list=$("div");card.append(list);
@@ -346,6 +392,7 @@ async function renderMaterials(parent){
     if(!materials.length)list.append($("div","empty","No resources available."));
     for(const m of materials){
       const box=$("article","material"),row=$("div","row between");const name=$("div");name.append($("h3","",m.title,true),$("span","badge"+(m.approved?"":" warn"),t({lecture:"Lecture material",syllabus:"Syllabus",assignment:"Assignment instructions"}[m.kind]||m.kind)+" · "+t(m.approved?"Approved":"Draft")));row.append(name);box.append(row);
+      if(state.user.role==="student" || state.user.role==="instructor")row.append(materialReader(box,path+"/"+m.id,m.id));
       if(state.user.role==="instructor"){
         box.append($("p","muted",m.content.slice(0,200)+(m.content.length>200?"…":""),true));
         row.append(btn("Edit","secondary",()=>{parent.replaceChildren();materialForm(parent,m,renderWorkspace);parent.append(btn("Cancel","secondary",renderWorkspace));}),

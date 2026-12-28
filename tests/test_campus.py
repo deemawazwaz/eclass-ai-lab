@@ -44,6 +44,8 @@ def upgraded_demo(tmp_path, monkeypatch):
         ])
         db.commit()
         se_id, private_id = se.id, private.id
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE materials DROP COLUMN pdf_data"))
     migrate(engine)
     monkeypatch.setattr(seed, "SessionLocal", factory)
     monkeypatch.setenv("DEMO_MODE", "1")
@@ -83,8 +85,9 @@ def auth(client, email, password="ExistingDemoPassword"):
 def test_legacy_migration_and_seed_are_additive_and_idempotent(upgraded_demo, monkeypatch):
     engine, factory, client, se_id, _ = upgraded_demo
     assert {"announcements", "calendar_events", "instructor_profiles"} <= set(inspect(engine).get_table_names())
+    assert "pdf_data" in {c["name"] for c in inspect(engine).get_columns("materials")}
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version FROM schema_migrations ORDER BY version")).scalars().all() == [1, 2, 3]
+        assert conn.execute(text("SELECT version FROM schema_migrations ORDER BY version")).scalars().all() == [1, 2, 3, 4]
 
     with factory() as db:
         demo_student = db.scalar(select(User).where(User.email == "student@example.test"))
@@ -329,7 +332,7 @@ def test_v2_upgrade_transfers_known_demo_courses_without_changing_linked_records
     migrate(engine)
     seed.seed_demo()
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version FROM schema_migrations ORDER BY version")).scalars().all() == [1, 2, 3]
+        assert conn.execute(text("SELECT version FROM schema_migrations ORDER BY version")).scalars().all() == [1, 2, 3, 4]
     with factory() as db:
         web, data, net = (db.get(Course, c) for c in (web_id, data_id, net_id))
         assert web.instructor_id != original_teacher_id
