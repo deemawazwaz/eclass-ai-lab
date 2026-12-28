@@ -133,7 +133,10 @@ function renderWorkspace(){
   if(!state.course){main.append($("div","card empty","Contact your administrator to access a course."));return;}
   const hero=$("div","hero");hero.append($("div","eyebrow",state.course.code),$("h1","",courseTitle(state.course),true),$("p","muted","Your course-specific academic workspace"));
   main.append(hero);
-  if(state.user.role==="student")main.append(instructorProfile(state.course));
+  if(state.user.role==="student"){
+    main.append(instructorProfile(state.course));
+    renderStudentGuidance(main,state.course);
+  }
   const tabs=$("nav","tabs");
   const names=state.user.role==="student"?["Ask assistant","Practice quiz","Materials"]:["Materials","Guidance","Exam reports"];
   if(!names.includes(state.tab))state.tab=names[0];
@@ -401,11 +404,59 @@ async function renderMaterials(parent){
     if(state.user.role==="instructor")materialForm(parent,null,renderWorkspace);
   }catch(e){showError(list,e);}
 }
+function updateCourseCache(course){
+  state.courses=state.courses.map(c=>c.id===course.id?course:c);
+  if(state.course?.id===course.id)state.course=course;
+}
+function guidanceText(value){
+  const body=$("div","guidance-text",value,true);body.dir="auto";return body;
+}
+async function renderStudentGuidance(parent,course){
+  const panel=$("section","card guidance-panel");parent.append(panel);
+  const display=value=>{
+    panel.hidden=!value.trim();
+    panel.replaceChildren();
+    if(value.trim())panel.append($("h2","","Instructions from your instructor"),guidanceText(value));
+  };
+  display(course.guidance||"");
+  try{
+    const fresh=await api("/api/courses/"+course.id);
+    if(panel.isConnected && state.course?.id===course.id){
+      updateCourseCache(fresh);display(fresh.guidance||"");
+    }
+  }catch(error){if(panel.isConnected){panel.hidden=false;showError(panel,error);}}
+}
 function renderGuidance(parent){
-  const card=$("div","card"),form=$("form"),g=labeled("Instructor guidance","textarea",state.course.guidance,false),status=$("div"),submit=$("button","primary","Save guidance");
-  submit.type="submit";heading(card,"Teaching guidance","Set the tone, explanation depth, and learning boundaries for this course.");
-  form.append(g.wrap,submit,status);card.append(form);parent.append(card);
-  form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;try{state.course=await api("/api/courses/"+state.course.id+"/guidance","PATCH",{guidance:g.input.value});state.courses=state.courses.map(c=>c.id===state.course.id?state.course:c);showSuccess(status,"Guidance saved.");}catch(err){showError(status,err);}finally{submit.disabled=false;}});
+  const courseId=state.course.id,card=$("div","card guidance-panel"),body=$("div"),status=$("div");
+  let saved=state.course.guidance||"";
+  status.setAttribute("aria-live","polite");
+  heading(card,"Teaching guidance","Set the tone, explanation depth, and learning boundaries for this course.");
+  card.append($("p","muted","Saved guidance is visible to enrolled students and used for new AI answers and quizzes."),body,status);
+  parent.append(card);
+  function renderSaved(){
+    const header=$("div","row between");
+    header.append($("h3","","Saved guidance"),$("span","badge",saved.trim()?"Saved":"No guidance saved"));
+    body.replaceChildren(header);
+    if(saved.trim())body.append(guidanceText(saved));
+    else body.append($("p","muted","No teaching guidance has been saved yet."));
+    body.append(btn(saved.trim()?"Edit guidance":"Add guidance","secondary",renderEditor));
+  }
+  function renderEditor(){
+    status.replaceChildren();
+    const form=$("form"),g=labeled("Instructor guidance","textarea",saved,false),submit=$("button","primary","Save guidance");
+    g.input.maxLength=3000;submit.type="submit";
+    const actions=$("div","row");actions.append(submit,btn("Cancel","secondary",renderSaved));
+    form.append(g.wrap,actions);body.replaceChildren(form);
+    form.addEventListener("submit",async e=>{
+      e.preventDefault();submit.disabled=true;status.replaceChildren();
+      try{
+        const fresh=await api("/api/courses/"+courseId+"/guidance","PATCH",{guidance:g.input.value});
+        updateCourseCache(fresh);saved=fresh.guidance||"";
+        if(card.isConnected){renderSaved();showSuccess(status,"Guidance saved.");}
+      }catch(err){if(card.isConnected)showError(status,err);}finally{submit.disabled=false;}
+    });
+  }
+  renderSaved();
 }
 function showQuiz(parent,quiz,readonly=false){
   const card=$("div","card");

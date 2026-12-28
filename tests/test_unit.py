@@ -233,3 +233,17 @@ def test_scoring():
         score_questions(questions, [0])
     with pytest.raises(ValueError):
         score_questions(questions, [0, 4])
+
+
+def test_guidance_prioritizes_relevant_source_without_overriding_query():
+    materials = [
+        resource("Concept A", "Testing helps developers verify code."),
+        resource("Concept B", "Testing checks integration boundaries."),
+        resource("Unrelated", "Integration boundaries describe a network."),
+    ]
+    result = retrieve(materials, "testing", guidance="Focus on integration boundaries")
+    assert [p.title for p in result] == ["Concept B", "Concept A"]
+    fallback = answer_question(materials, "testing", "explain",
+                               "Focus on integration boundaries", adapter=Offline())
+    assert fallback["sources"][0] == "Concept B"
+    assert "custom teaching instructions may not be fully applied" in fallback["answer"]

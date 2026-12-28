@@ -261,3 +261,41 @@ def test_material_reader_permissions_and_legacy_text(system):
     assert client.get(draft_url, headers=student).status_code == 404
     assert client.get(draft_url, headers=teacher).json()["content"] == "Unapproved private draft."
     assert client.get(path, headers=student).json()[0].get("content") is None
+
+
+def test_saved_guidance_visible_and_forwarded_to_both_ai_paths(system, monkeypatch):
+    import json
+    from app.assistant import GeminiAdapter
+
+    client, auth, cid = system
+    teacher, student, other = auth("teacher"), auth("student"), auth("other")
+    path = f"/api/courses/{cid}"
+    guidance = "Focus on unit testing. Use short numbered answers. " + " " * 1500 + "GUIDANCE-END-MARKER"
+    assert client.patch(path + "/guidance", headers=student, json={"guidance": "Change guidance"}).status_code == 403
+    saved = client.patch(path + "/guidance", headers=teacher, json={"guidance": guidance})
+    assert saved.status_code == 200
+    assert saved.json()["guidance"] == guidance
+    assert client.get(path, headers=teacher).json()["guidance"] == guidance
+    assert client.get(path, headers=student).json()["guidance"] == guidance
+    assert client.get(path, headers=other).status_code == 403
+    calls = []
+
+    def mock_generate(self, prompt, json_output=False):
+        calls.append((prompt, json_output))
+        assert "INSTRUCTOR GUIDANCE:" in prompt and guidance in prompt
+        assert "GUIDANCE-END-MARKER" in prompt
+        if json_output:
+            return json.dumps([])
+        return "1. Unit testing checks individual units in isolation."
+
+    monkeypatch.setattr(GeminiAdapter, "generate", mock_generate)
+    answer = client.post(path + "/messages", headers=student, json={"mode": "explain", "question": "unit testing"})
+    assert answer.status_code == 201
+    assert answer.json()["engine"] == "external-model"
+    assert answer.json()["answer"].startswith("1.")
+    quiz = client.post(path + "/quizzes", headers=student, json={"topic": "software engineering"})
+    assert quiz.status_code == 201
+    assert len(quiz.json()["questions"]) == 3
+    assert [is_json for _, is_json in calls] == [False, True]
+    assert client.patch(path + "/guidance", headers=teacher, json={"guidance": "   "}).json()["guidance"] == ""
+    assert client.get(path, headers=student).json()["guidance"] == ""
