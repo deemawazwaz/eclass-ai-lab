@@ -1,6 +1,6 @@
 import os
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from app.models import Announcement, Base, CalendarEvent, InstructorProfile
@@ -46,6 +46,13 @@ def migrate(target=engine):
         if not profiles_applied:
             InstructorProfile.__table__.create(conn, checkfirst=True)
             conn.execute(text("INSERT INTO schema_migrations(version) VALUES (3)"))
+        materials_applied = conn.execute(text("SELECT version FROM schema_migrations WHERE version=4")).first()
+        if not materials_applied:
+            # Previous deployments retained extracted text only. Preserve all existing rows.
+            if "pdf_data" not in {column["name"] for column in inspect(conn).get_columns("materials")}:
+                binary_type = "BYTEA" if conn.dialect.name == "postgresql" else "BLOB"
+                conn.execute(text(f"ALTER TABLE materials ADD COLUMN pdf_data {binary_type}"))
+            conn.execute(text("INSERT INTO schema_migrations(version) VALUES (4)"))
 
 
 def get_db():

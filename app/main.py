@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from pypdf import PdfReader
@@ -304,6 +304,34 @@ def list_materials(course_id: int, user: User = Depends(current_user), db: Sessi
     return [material_data(m, include_content=user.role == "instructor") for m in CourseRepository(db).materials(course_id, user.role == "student")]
 
 
+def readable_material(db, user, course_id, material_id):
+    require_role(user, "student", "instructor")
+    check_course(db, user, course_id)
+    material = check_material(db, course_id, material_id)
+    if user.role == "student" and not material.approved:
+        raise HTTPException(404, "Material not found")
+    return material
+
+
+@app.get("/api/courses/{course_id}/materials/{material_id}")
+def read_material(course_id: int, material_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    material = readable_material(db, user, course_id, material_id)
+    return {**material_data(material), "has_pdf": material.pdf_data is not None}
+
+
+@app.get("/api/courses/{course_id}/materials/{material_id}/pdf")
+def download_material_pdf(course_id: int, material_id: int, user: User = Depends(current_user),
+                          db: Session = Depends(get_db)):
+    material = readable_material(db, user, course_id, material_id)
+    if material.pdf_data is None:
+        raise HTTPException(404, "Original PDF not available")
+    return Response(content=material.pdf_data, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="material-{material.id}.pdf"',
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
 @app.post("/api/courses/{course_id}/materials", status_code=201)
 def add_material(course_id: int, data: MaterialData, user: User = Depends(current_user), db: Session = Depends(get_db)):
     check_course(db, user, course_id, manage=True)
@@ -329,7 +357,7 @@ async def upload_pdf(course_id: int, title: str = Form(...), kind: str = Form("l
         raise HTTPException(422, "Could not read PDF")
     if not 10 <= len(text) <= 100000:
         raise HTTPException(422, "Upload a text-based PDF with 10 to 100,000 extracted characters")
-    material = Material(course_id=course_id, title=title, kind=kind, content=text, approved=True)
+    material = Material(course_id=course_id, title=title, kind=kind, content=text, approved=True, pdf_data=raw)
     return material_data(CourseRepository(db).save(material))
 
 

@@ -168,10 +168,29 @@ def test_valid_pdf_upload_and_summary(system):
                            files={"file": ("architecture.pdf", pdf.getvalue(), "application/pdf")})
     assert response.status_code == 201, response.text
     assert "Zebra architecture" in response.json()["content"]
+    mid = response.json()["id"]
+    path = f"/api/courses/{cid}/materials/{mid}"
+    detail = client.get(path, headers=student)
+    assert detail.status_code == 200 and detail.json()["has_pdf"] is True
+    pdf_response = client.get(path + "/pdf", headers=student)
+    assert pdf_response.status_code == 200
+    assert pdf_response.content == pdf.getvalue()
+    assert pdf_response.headers["content-type"] == "application/pdf"
+    assert "attachment" in pdf_response.headers["content-disposition"]
+    assert pdf_response.headers["cache-control"] == "private, no-store"
+    assert client.get(path + "/pdf").status_code == 401
+    assert client.get(path + "/pdf", headers=auth("other")).status_code == 403
     summary = client.post(f"/api/courses/{cid}/messages", headers=student,
                           json={"mode": "summary", "question": "Zebra architecture"})
     assert summary.status_code == 201
     assert "Architecture PDF" in summary.json()["sources"]
+    assert client.put(path, headers=teacher, json={"title": "Architecture PDF", "kind": "lecture",
+                      "content": response.json()["content"], "approved": False}).status_code == 200
+    assert client.get(path, headers=student).status_code == 404
+    assert client.get(path + "/pdf", headers=student).status_code == 404
+    assert client.get(path + "/pdf", headers=teacher).content == pdf.getvalue()
+    assert client.delete(path, headers=teacher).status_code == 204
+    assert client.get(path + "/pdf", headers=teacher).status_code == 404
     assert client.get("/").status_code == 200
     assert client.get("/health").json() == {"status": "ok"}
     spec = client.get("/openapi.json").json()
@@ -222,3 +241,22 @@ def test_frontend_assets_and_api_documentation(system):
     assert paths["/api/auth/login"]["post"]["responses"]["200"]
     assert paths["/api/courses"]["get"]["security"] == [{"HTTPBearer": []}]
     assert not paths["/health"]["get"].get("security")
+
+def test_material_reader_permissions_and_legacy_text(system):
+    client, auth, cid = system
+    student, teacher, other, admin = (auth(role) for role in ("student", "teacher", "other", "admin"))
+    path = f"/api/courses/{cid}/materials"
+    materials = client.get(path, headers=teacher).json()
+    approved = next(m for m in materials if m["title"] == "SE Lecture")
+    draft = next(m for m in materials if m["title"] == "Hidden draft")
+    url = f"{path}/{approved['id']}"
+    draft_url = f"{path}/{draft['id']}"
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=other).status_code == 403
+    assert client.get(url, headers=admin).status_code == 403
+    assert client.get(url, headers=student).json()["content"] == DEMO_TEXT
+    assert client.get(url, headers=student).json()["has_pdf"] is False
+    assert client.get(url + "/pdf", headers=student).status_code == 404
+    assert client.get(draft_url, headers=student).status_code == 404
+    assert client.get(draft_url, headers=teacher).json()["content"] == "Unapproved private draft."
+    assert client.get(path, headers=student).json()[0].get("content") is None

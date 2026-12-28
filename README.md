@@ -21,7 +21,7 @@ The goal is to help students study from instructor-approved materials while givi
 
 | Student workspace | Instructor workspace |
 | --- | --- |
-| Browse enrolled courses and materials | View assigned courses |
+| Browse enrolled courses, read approved materials and open/download uploaded PDFs | View assigned courses |
 | Ask course-specific questions and revisit saved conversations | Manage approved learning material |
 | Review sources and take MCQ practice quizzes | View quiz performance reports |
 | See instructor office hours and location | Maintain course content |
@@ -40,6 +40,8 @@ A separate administrator role is supported. Announcements and calendar events ar
 **[Open eClass AI](https://eclass-ai-lab-production.up.railway.app/)**
 
 The Railway-hosted demonstration runs with PostgreSQL and has been verified with the student and instructor demo accounts. The demo student is enrolled in five courses across three fictional instructors; the primary demo instructor teaches four courses, including two outside the student's enrollments.
+
+Students can open approved material text directly in the course. New PDF uploads also retain the original file for opening or downloading; older materials retain their previously extracted text only. The additive migration preserves existing data.
 
 Sample names, office hours, course materials, announcements and calendar entries are fictional demonstration data. Hosted account credentials are shared privately.
 
