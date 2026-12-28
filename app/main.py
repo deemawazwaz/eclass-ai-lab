@@ -293,7 +293,7 @@ def enroll(course_id: int, data: Enroll, user: User = Depends(current_user), db:
 @app.patch("/api/courses/{course_id}/guidance")
 def edit_guidance(course_id: int, data: Guidance, user: User = Depends(current_user), db: Session = Depends(get_db)):
     course = check_course(db, user, course_id, manage=True)
-    course.guidance = data.guidance
+    course.guidance = data.guidance.strip()
     CourseRepository(db).save(course)
     return course_data(course, db)
 
@@ -421,8 +421,8 @@ def quiz_list(course_id: int, user: User = Depends(current_user), db: Session = 
 @app.post("/api/courses/{course_id}/quizzes", status_code=201)
 def generate_quiz(course_id: int, data: QuizRequest, user: User = Depends(current_user), db: Session = Depends(get_db)):
     require_role(user, "student")
-    check_course(db, user, course_id)
-    items = make_quiz(CourseRepository(db).materials(course_id, True), data.topic)
+    course = check_course(db, user, course_id)
+    items = make_quiz(CourseRepository(db).materials(course_id, True), data.topic, guidance=course.guidance)
     if not items:
         raise HTTPException(422, "Not enough relevant approved material for 3 different English questions. Try a broader topic or ask your instructor for more sources.")
     quiz = Quiz(course_id=course_id, student_id=user.id, topic=data.topic)

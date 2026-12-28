@@ -41,7 +41,7 @@ A separate administrator role is supported. Announcements and calendar events ar
 
 The Railway-hosted demonstration runs with PostgreSQL and has been verified with the student and instructor demo accounts. The demo student is enrolled in five courses across three fictional instructors; the primary demo instructor teaches four courses, including two outside the student's enrollments.
 
-Students can open approved material text directly in the course. New PDF uploads also retain the original file for opening or downloading; older materials retain their previously extracted text only. The additive migration preserves existing data. New quizzes use three different English questions with distinct source facts; when approved material is insufficient, the system asks for a broader topic or more sources instead of repeating questions. Previously saved quizzes are unchanged.
+Students can open approved material text directly in the course. New PDF uploads also retain the original file for opening or downloading; older materials retain their previously extracted text only. The additive migration preserves existing data. Saved teaching guidance is displayed to enrolled students and included in new AI answers and quiz-generation requests. Source-only fallback prioritizes relevant terms but cannot guarantee arbitrary AI formatting instructions. New quizzes use three different English questions with distinct source facts; when approved material is insufficient, the system asks for a broader topic or more sources instead of repeating questions. Previously saved quizzes are unchanged.
 
 Sample names, office hours, course materials, announcements and calendar entries are fictional demonstration data. Hosted account credentials are shared privately.
 
