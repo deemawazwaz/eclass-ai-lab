@@ -64,6 +64,8 @@ const arabic = {
   "Full name":"الاسم الكامل","Password (10+ characters)":"كلمة المرور (10 أحرف فأكثر)","Role":"الدور",
   "Create account":"إنشاء حساب","Course code":"رمز المساق","Course title":"عنوان المساق","Create course":"إنشاء مساق",
   "Course":"المساق","Enroll student":"تسجيل طالب","Accounts and courses":"الحسابات والمساقات",
+  "Choose a topic to generate three different English multiple-choice questions from approved materials.":"اختر موضوعاً لتوليد ثلاثة أسئلة مختلفة بالإنجليزية من مواد المساق المعتمدة.",
+  "Not enough relevant approved material for 3 different English questions. Try a broader topic or ask your instructor for more sources.":"المواد المعتمدة غير كافية لتوليد ثلاثة أسئلة مختلفة بالإنجليزية. جرّب موضوعاً أوسع أو اطلب مصادر إضافية من المدرّس.",
   "Unexpected server response":"استجابة غير متوقعة من الخادم","Request failed":"تعذّر تنفيذ الطلب","Incorrect email or password":"البريد الإلكتروني أو كلمة المرور غير صحيحة",
   "Course access denied":"لا تملك صلاحية الوصول إلى المساق","Course not found":"المساق غير موجود","Material not found":"المادة غير موجودة",
   "Record conflicts with an existing entry":"يوجد تعارض مع سجل موجود مسبقاً"

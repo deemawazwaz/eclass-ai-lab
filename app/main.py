@@ -424,7 +424,7 @@ def generate_quiz(course_id: int, data: QuizRequest, user: User = Depends(curren
     check_course(db, user, course_id)
     items = make_quiz(CourseRepository(db).materials(course_id, True), data.topic)
     if not items:
-        raise HTTPException(422, "Not enough relevant approved material to make a quiz")
+        raise HTTPException(422, "Not enough relevant approved material for 3 different English questions. Try a broader topic or ask your instructor for more sources.")
     quiz = Quiz(course_id=course_id, student_id=user.id, topic=data.topic)
     db.add(quiz)
     db.flush()

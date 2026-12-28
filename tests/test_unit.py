@@ -91,40 +91,41 @@ BILINGUAL_LECTURE = (
 )
 
 
-def test_offline_bilingual_quiz_keeps_options_in_question_language():
+def _assert_three_english_questions(quiz):
+    assert len(quiz) == 3
+    assert len({item["prompt"] for item in quiz}) == 3
+    assert len({item["explanation"] for item in quiz}) == 3
+    for item in quiz:
+        assert len(item["options"]) == 4
+        assert len({o.casefold() for o in item["options"]}) == 4
+        assert 0 <= item["correct_index"] < 4
+        assert not re.search(r"[\u0600-\u06ff]", " ".join([item["prompt"], item["explanation"], *item["options"]]))
+
+
+def test_offline_bilingual_quiz_is_english_and_nonrepeating():
     quiz = make_quiz([resource("Database fundamentals", BILINGUAL_LECTURE)],
-                     "", adapter=Offline(), count=6)
-    assert len(quiz) == 6
-    english, arabic = 0, 0
+                     "database", adapter=Offline())
+    _assert_three_english_questions(quiz)
     for item in quiz:
         assert item["options"][item["correct_index"]] in item["explanation"]
-        if item["prompt"].startswith("أكمل العبارة"):
-            arabic += 1
-            assert all(re.fullmatch(r"[\u0600-\u06ff]+", option) for option in item["options"])
-        else:
-            english += 1
-            assert item["prompt"].startswith("Complete the source statement:")
-            assert all(re.fullmatch(r"[a-zA-Z]+", option) for option in item["options"])
-    assert english and arabic
+        assert item["prompt"].startswith("Complete the source statement:")
+        assert item["source_title"] == "Database fundamentals"
 
 
 class QuizProvider:
-    def __init__(self, item):
-        self.item = item
+    def __init__(self, items):
+        self.items = items
         self.calls = []
 
     def generate(self, prompt, json_output=False):
         self.calls.append((prompt, json_output))
-        return json.dumps([self.item])
+        return json.dumps(self.items)
 
 
-def _provider_item(prompt, options):
+def _provider_item(prompt, options, fact_id=1, explanation="A relational database stores rows and columns."):
     return {
-        "prompt": prompt,
-        "options": options,
-        "correct_index": 0,
-        "explanation": "A relational database stores rows and columns.",
-        "source_title": "Database fundamentals",
+        "fact_id": fact_id, "prompt": prompt, "options": options,
+        "correct_index": 0, "explanation": explanation,
     }
 
 
@@ -132,7 +133,8 @@ def _assert_quiz_provider_called(provider):
     assert len(provider.calls) == 1
     prompt, json_output = provider.calls[0]
     assert json_output is True
-    assert "do not mix Arabic and English distractors" in prompt
+    assert "English only" in prompt
+    assert "DIFFERENT fact ID" in prompt
 
 
 @pytest.mark.parametrize(("prompt", "options"), [
@@ -144,34 +146,83 @@ def _assert_quiz_provider_called(provider):
                  ["فهرس", "ملفات", "جداول", "مفاتيح"], id="latin-prompt-arabic-options"),
     pytest.param("Where does a relational database store data?",
                  ["rows جدول", "files", "records", "keys"], id="balanced-mixed-option"),
+    pytest.param("Where does a relational database store data?",
+                 ["relational", "relational ", "files", "keys"], id="duplicate-options"),
 ])
-def test_provider_mismatched_language_uses_consistent_fallback(prompt, options):
-    provider = QuizProvider(_provider_item(prompt, options))
+def test_provider_mismatched_language_uses_english_fallback(prompt, options):
+    provider = QuizProvider([_provider_item(prompt, options)])
     quiz = make_quiz([resource("Database fundamentals", BILINGUAL_LECTURE)],
                      "database", adapter=provider)
     _assert_quiz_provider_called(provider)
-    assert quiz
-    assert provider.item not in quiz
+    _assert_three_english_questions(quiz)
     assert all(item["prompt"].startswith("Complete the source statement:") for item in quiz)
-    assert all(re.fullmatch(r"[a-zA-Z]+", option) for item in quiz for option in item["options"])
 
 
 @pytest.mark.parametrize(("prompt", "options"), [
     pytest.param("Where does a relational database store data?",
                  ["tables", "files", "indexes", "keys"], id="latin"),
-    pytest.param("أين تخزن قاعدة البيانات العلائقية البيانات؟",
-                 ["جداول", "ملفات", "فهارس", "مفاتيح"], id="arabic"),
     pytest.param("How many choices are available?",
                  ["1", "2", "3", "4"], id="neutral-numbers"),
-    pytest.param("أي رمز يمثل المقارنة؟",
+    pytest.param("Which symbol represents equality?",
                  ["=", ">", "<", "!="], id="neutral-symbols"),
 ])
-def test_provider_consistent_language_preserves_item(prompt, options):
-    provider = QuizProvider(_provider_item(prompt, options))
+def test_provider_valid_item_is_preserved_and_partial_result_is_filled(prompt, options):
+    provider = QuizProvider([_provider_item(prompt, options)])
     quiz = make_quiz([resource("Database fundamentals", BILINGUAL_LECTURE)],
                      "database", adapter=provider)
     _assert_quiz_provider_called(provider)
-    assert quiz == [provider.item]
+    _assert_three_english_questions(quiz)
+    assert quiz[0]["prompt"] == prompt
+    assert quiz[0]["source_title"] == "Database fundamentals"
+
+
+def test_provider_translation_and_duplicate_fact_ids_are_removed():
+    first = _provider_item("Where does a relational database store data?", ["tables", "files", "indexes", "keys"])
+    duplicate = _provider_item("Where is relational database information stored?", ["tables", "files", "indexes", "keys"])
+    translation = _provider_item("أين تخزن قاعدة البيانات المعلومات؟", ["جداول", "ملفات", "فهارس", "مفاتيح"], fact_id=2)
+    provider = QuizProvider([first, duplicate, translation])
+    quiz = make_quiz([resource("Database fundamentals", BILINGUAL_LECTURE)],
+                     "database", adapter=provider)
+    _assert_three_english_questions(quiz)
+    assert quiz[0]["prompt"] == first["prompt"]
+    assert duplicate["prompt"] not in [item["prompt"] for item in quiz]
+
+
+def test_duplicate_source_statements_cannot_make_a_full_quiz():
+    sentence = "A relational database stores data in tables with rows and columns."
+    provider = QuizProvider([])
+    assert make_quiz([resource("Database fundamentals", (sentence + " ") * 5)],
+                     "database", adapter=provider) == []
+    assert provider.calls == []
+
+
+def test_provider_all_distinct_english_facts_are_used():
+    provider = QuizProvider([
+        _provider_item("Where are relational data stored?", ["tables", "files", "indexes", "keys"], fact_id=1),
+        _provider_item("What uniquely identifies a row?", ["primary key", "column", "transaction", "query"],
+                       fact_id=2, explanation="A primary key identifies a record."),
+        _provider_item("Why normalize a database?", ["reduce duplication", "increase duplication", "remove rows", "hide data"],
+                       fact_id=3, explanation="Normalization reduces redundant data."),
+    ])
+    quiz = make_quiz([resource("Database fundamentals", BILINGUAL_LECTURE)],
+                     "database", adapter=provider)
+    _assert_three_english_questions(quiz)
+    assert [item["prompt"] for item in quiz] == [item["prompt"] for item in provider.items]
+
+
+def test_provider_english_questions_can_use_arabic_only_material():
+    source = "تخزن قواعد البيانات العلائقية المعلومات في جداول تحتوي صفوف وأعمدة. يحدد المفتاح الأساسي السجل الفريد وتربط المفاتيح الخارجية الجداول. يساعد التطبيع في تقليل التكرار والحفاظ على سلامة البيانات."
+    provider = QuizProvider([
+        _provider_item("Where are relational data stored?", ["tables", "files", "indexes", "keys"], fact_id=1),
+        _provider_item("What uniquely identifies a row?", ["primary key", "column", "transaction", "query"],
+                       fact_id=2, explanation="A primary key identifies a record."),
+        _provider_item("Why normalize a database?", ["reduce duplication", "increase duplication", "remove rows", "hide data"],
+                       fact_id=3, explanation="Normalization reduces redundant data."),
+    ])
+    quiz = make_quiz([resource("Database fundamentals", source)], "البيانات", adapter=provider)
+    _assert_three_english_questions(quiz)
+    assert all(item["source_title"] == "Database fundamentals" for item in quiz)
+    assert make_quiz([resource("Database fundamentals", source)], "البيانات", adapter=Offline()) == []
 
 
 def test_scoring():

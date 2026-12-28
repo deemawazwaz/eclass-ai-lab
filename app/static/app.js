@@ -426,7 +426,7 @@ function showQuiz(parent,quiz,readonly=false){
 async function renderQuizzes(parent){
   if(state.quiz){showQuiz(parent,state.quiz);return;}
   const card=$("div","card"),form=$("form"),topic=labeled("Topic","text"),status=$("div"),go=$("button","primary","Generate practice quiz");
-  heading(card,"Practice your course","Choose a topic to generate multiple-choice questions from approved materials.");go.type="submit";topic.input.placeholder=t("e.g. software design patterns");form.append(topic.wrap,go,status);card.append(form);parent.append(card);
+  heading(card,"Practice your course","Choose a topic to generate three different English multiple-choice questions from approved materials.");go.type="submit";topic.input.placeholder=t("e.g. software design patterns");form.append(topic.wrap,go,status);card.append(form);parent.append(card);
   const path="/api/courses/"+state.course.id+"/quizzes";
   form.addEventListener("submit",async e=>{e.preventDefault();go.disabled=true;go.textContent=t("Preparing questions…");try{state.quiz=await api(path,"POST",{topic:topic.input.value});parent.replaceChildren();showQuiz(parent,state.quiz);}catch(err){showError(status,err);}finally{go.disabled=false;go.textContent=t("Generate practice quiz");}});
   const history=$("div","card");heading(history,"Previous quizzes");parent.append(history);
